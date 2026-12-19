@@ -16,3 +16,6 @@
    12  Medio     8 = 4 x 2  Configurazione   Configure password hashing rounds in /etc/login.defs
    13  Basso     4 = 2 x 2  Manutenzione     1 aggiornamento in sospeso
    14  Basso     2 = 1 x 2  Configurazione   Add a legal banner to /etc/issue
+
+  Report Word: /home/<utente>/AO-LRAT-esempio-server-2026-12-19_2242/report-esempio-server-2026-12-19_2242.docx
+  Report a semaforo (browser): /home/<utente>/AO-LRAT-esempio-server-2026-12-19_2242/report.html

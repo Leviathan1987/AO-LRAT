@@ -101,7 +101,7 @@ if [[ "${1:-}" == --esempio ]]; then
     esegui ubuntu "$T/es.txt" --non-interattivo --locale --etichetta esempio-server --anonimo --output "$T/es"
     D=$(ls -d "$T"/es/*/)
     cp "$D/report.html" "$DEST/esempio-report.html"; cp "$D"/*.docx "$DEST/esempio-report.docx"; cp "$D/rischi.csv" "$DEST/esempio-rischi.csv"
-    pulito "$T/es.txt" | sed -n '/Riepilogo:/,/Report a semaforo/p' > "$DEST/esempio-terminale.txt"
+    pulito "$T/es.txt" | sed -n '/Riepilogo:/,/Report a semaforo/p' | sed -E "s|$T/es|/home/<utente>|g" > "$DEST/esempio-terminale.txt"
     echo "Esempio generato in $DEST (dati simulati dei test)"; exit 0
 fi
 echo "AO-LRAT - test automatici (cartella temporanea: $T)"
