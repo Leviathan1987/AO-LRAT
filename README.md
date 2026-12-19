@@ -214,7 +214,7 @@ eseguirlo, porta i risultati in `windows\risultati\`, ripulisce il server e apre
 semaforo** nel browser. In alternativa, senza configurazione:
 `windows\AO-LRAT-remoto.bat <utente>@<indirizzo-server> -p 2222 --completo --no-clamav --anonimo`.
 
-### 3.6 Configurazione guidata: si fa una volta sola
+### 3.6 Configurazione guidata
 
 Nel repository non ci sono dati di nessun utente. **Alla prima esecuzione** lo script (o il
 lanciatore Windows) fa poche domande, salva le risposte in `ao-lrat.conf` accanto allo script e avvia
@@ -266,7 +266,23 @@ entrambi i profili.
 - Nei comandi di questo README `<utente>`, `<indirizzo-server>` e `<nome>` sono segnaposto da
   sostituire con i propri valori.
 
-### 3.7 Cosa aspettarsi
+### 3.7 Aggiornare, ripartire da zero, rimuovere
+
+| Obiettivo | Comandi (sulla macchina dove si trova la cartella `AO-LRAT`) | Note |
+|---|---|---|
+| **Controllare la versione** | `bash AO-LRAT.sh --versione` | Deve corrispondere all'ultima versione del repository |
+| **Aggiornare** mantenendo le risposte | `cd ~/AO-LRAT && git pull` | `ao-lrat.conf` è escluso da git: le risposte date restano |
+| **Rifare solo le domande** | `bash AO-LRAT.sh --configura` | — |
+| **Ripartire da zero** (copia nuova, nessuna risposta salvata) | `cd ~ && rm -rf ~/AO-LRAT && git clone https://github.com/Leviathan1987/AO-LRAT.git` | Necessario se la cartella è stata clonata con una versione vecchia: `git clone` **non** sovrascrive una cartella esistente |
+| **Cancellare i risultati** degli assessment | `rm -rf ~/AO-LRAT-<nome>-*` (e, sul PC, `risultati/` o `windows\risultati\`) | I report descrivono le debolezze della macchina: eliminarli quando non servono più |
+| **Rimuovere gli strumenti** installati | `sudo bash AO-LRAT.sh --pulisci` | Toglie i pacchetti aggiunti dallo script e `/opt/ao-lrat`; in alternativa ripristinare lo snapshot |
+| **Rimuovere il comando** `ao-lrat` | `ao-lrat --disinstalla` | Solo se installato con `install.sh` |
+
+`<nome>` è il nome della macchina usato nel report (nome host o etichetta scelta). Su Windows la
+copia vecchia si cancella con `Remove-Item -Recurse -Force $HOME\AO-LRAT` (PowerShell) prima del nuovo
+`git clone`.
+
+### 3.8 Cosa aspettarsi
 
 | Fase | Cosa succede | Durata tipica |
 |---|---|---|
@@ -541,6 +557,7 @@ Fasi di `AO-LRAT.sh`:
 | `cd %USERPROFILE%` non funziona | In PowerShell la sintassi è diversa | `cd $env:USERPROFILE` |
 | `WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!` | La VM è stata reinstallata con lo stesso IP e ha una nuova chiave SSH | Verificare che l'impronta sia quella del proprio server, poi `ssh-keygen -R <indirizzo-server>` |
 | `Permission denied` con ssh/scp | Password errata (spesso per layout di tastiera diverso al momento della creazione) | Reimpostarla dalla console della VM: `sudo passwd utente` |
+| L'output non corrisponde al README (es. compare `FASE 4`, manca `report.html`, non fa le domande) | Nella cartella c'è ancora una copia clonata con una versione precedente; `git clone` non l'ha sovrascritta | Ripartire da zero (sezione 3.7) e controllare con `bash AO-LRAT.sh --versione` |
 | `bash AO-LRAT.sh` dà `syntax error near unexpected token` e il file inizia con `<!DOCTYPE html>` | È stata scaricata la pagina web di GitHub (es. `wget https://github.com/...`) invece dello script | Usare `git clone` (sezione 3) oppure l'indirizzo `raw.githubusercontent.com`; controllare con `head -1 AO-LRAT.sh` |
 | `bad interpreter` o `$'\r': command not found` | Il file è passato da Windows con gli "a capo" CRLF | `sed -i 's/\r$//' AO-LRAT.sh` (non serve se scaricato da GitHub) |
 | Lunga pausa alla prima esecuzione (baseline rkhunter, firme ClamAV) | Calcolo dell'impronta dei file di sistema e download di ~300 MB di firme, solo la prima volta | Attendere; dalle volte successive firme e database vengono riscaricati solo se più vecchi di un giorno |
