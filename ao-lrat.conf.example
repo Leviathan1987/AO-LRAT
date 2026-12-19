@@ -1,0 +1,49 @@
+# =============================================================================
+#  ao-lrat.conf - configurazione personale di AO-LRAT
+#
+#  Di norma NON serve compilarlo a mano: alla prima esecuzione AO-LRAT.sh
+#  (o windows\AO-LRAT-remoto.bat) fa alcune domande e crea ao-lrat.conf da solo.
+#  Per compilarlo a mano:
+#  1. Copiare questo file:   cp ao-lrat.conf.example ao-lrat.conf
+#                            (Windows: copy ao-lrat.conf.example ao-lrat.conf)
+#  2. Compilare i valori qui sotto (senza spazi intorno al segno =).
+#  ao-lrat.conf e' escluso da git (.gitignore): i propri dati non finiscono
+#  nel repository.
+#
+#  Le righe che iniziano con # sono commenti. Un valore vuoto = valore di default.
+#  Le opzioni passate da riga di comando prevalgono su questo file.
+# =============================================================================
+
+# --- Modalita' predefinita quando si lancia "bash AO-LRAT.sh" senza opzioni
+# locale = assessment su questa macchina (con sudo) | remoto = sul server qui sotto via SSH
+MODALITA=locale
+
+# --- Server da analizzare (solo per l'uso da fuori: --remoto / AO-LRAT-remoto.bat)
+# Utente SSH con privilegi sudo sul server.               Esempio: mario
+SERVER_UTENTE=
+# Indirizzo IP o nome del server.                          Esempio: 192.0.2.10
+SERVER_INDIRIZZO=
+# Porta SSH (vuoto = 22).
+SERVER_PORTA=
+
+# --- Cartelle di destinazione
+# Cartella SUL SERVER in cui creare i risultati.
+#   Vuoto = home dell'utente (uso da dentro) oppure ~/AO-LRAT-risultati (uso da fuori).
+#   Esempio: /media/sf_condivisa
+CARTELLA_OUTPUT_SERVER=
+# Cartella SUL PC in cui copiare i risultati (uso da fuori).
+#   Vuoto = ./risultati (Linux/macOS) oppure windows\risultati (Windows).
+#   Esempio Linux: /home/mario/assessment     Esempio Windows: C:\Assessment
+CARTELLA_RISULTATI_PC=
+
+# --- Report
+# Nome da usare al posto del nome host nei file e nel report.  Esempio: server-lab-1
+ETICHETTA=
+# si = il report non contiene nome host, indirizzi IP e utente.
+ANONIMO=no
+
+# --- Esecuzione
+# si = salta ClamAV (scansione piu' lenta).
+NO_CLAMAV=no
+# si = a fine assessment rimuove gli strumenti installati dallo script.
+PULISCI=no
