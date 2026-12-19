@@ -141,6 +141,14 @@ chiedi_sn() {   # chiedi_sn VARIABILE "domanda" default(si|no)
     read -r -p "  $2 [$_sugg]: " _risp </dev/tty; _risp="${_risp:-$_def}"
     if si "$_risp"; then printf -v "$1" si; else printf -v "$1" no; fi
 }
+# --- misura delle risorse (non serve root): usata dalla configurazione guidata e dal controllo preliminare
+misura_risorse() {
+    R_INTERNET=0
+    if curl -fsI --max-time 10 https://github.com >/dev/null 2>&1 || wget -q --spider --timeout=10 https://github.com 2>/dev/null; then R_INTERNET=1; fi
+    R_LIBERO=$(df -Pm /var 2>/dev/null | awk 'NR==2{print $4}'); R_LIBERO=${R_LIBERO:-0}
+    R_RAM=$(awk '/^MemTotal:/{printf "%d", $2/1024}' /proc/meminfo 2>/dev/null); R_RAM=${AO_LRAT_TEST_RAM:-${R_RAM:-0}}
+    R_CLAMDB=0; [[ -d /var/lib/clamav ]] && R_CLAMDB=1
+}
 configurazione_guidata() {
     echo
     echo "=================================================================="
@@ -168,6 +176,34 @@ configurazione_guidata() {
         fi
     else
         CFG_MODALITA="locale"
+    fi
+    if [[ $CFG_MODALITA == locale ]]; then
+        echo
+        echo "  Controllo preliminare di questo computer (serve a scegliere profilo e ClamAV):"
+        misura_risorse
+        local nc_def="${CFG_NO_CLAMAV:-no}" serve=400
+        [[ $R_CLAMDB -eq 0 ]] && serve=1500
+        if [[ $R_INTERNET -eq 1 ]]; then ok "Internet: raggiungibile"
+        else warn "Internet non raggiungibile: senza rete non si possono installare gli strumenti mancanti (VirtualBox: scheda NAT)"; fi
+        if (( R_LIBERO < 400 )); then
+            warn "Spazio libero in /var: ${R_LIBERO} MB, insufficiente anche senza ClamAV (ne servono circa 400): libera spazio prima di avviare"
+        elif (( R_LIBERO < serve )); then
+            warn "Spazio libero in /var: ${R_LIBERO} MB: non basta per le firme ClamAV (~1500 MB) -> consigliato saltare ClamAV"
+            nc_def=si
+        else ok "Spazio libero in /var: ${R_LIBERO} MB"; fi
+        if (( R_RAM > 0 && R_RAM < 1800 )); then
+            warn "Memoria: ${R_RAM} MB: ClamAV ne usa circa 1 GB e rallenterebbe molto -> consigliato saltare ClamAV"
+            nc_def=si
+        else ok "Memoria: ${R_RAM} MB"; fi
+        if (( R_RAM >= 1800 && R_LIBERO >= serve )); then
+            echo "  -> Risorse sufficienti per entrambi i profili."
+        else
+            echo "  -> Nella domanda su ClamAV il valore proposto tiene conto di questi risultati."
+        fi
+        CFG_NO_CLAMAV="$nc_def"
+    else
+        echo
+        echo "  Il controllo preliminare (internet, spazio, memoria) verra' fatto sul server, prima di iniziare."
     fi
     echo
     echo "  Altre impostazioni (Invio = valore tra parentesi quadre):"
@@ -434,7 +470,8 @@ for t in chkrootkit rkhunter clamscan oscap nmap python3 ss curl; do command -v 
 
 step "Controllo preliminare"
 PROBLEMA=0
-if curl -fsI --max-time 10 https://github.com >/dev/null 2>&1 || wget -q --spider --timeout=10 https://github.com 2>/dev/null; then
+misura_risorse
+if [[ $R_INTERNET -eq 1 ]]; then
     ok "Internet: raggiungibile"; INTERNET=1
 else
     INTERNET=0
@@ -445,13 +482,13 @@ else
         warn "Internet non raggiungibile: uso firme e definizioni gia' presenti (potrebbero essere vecchie)"
     fi
 fi
-LIBERO_MB=$(df -Pm /var 2>/dev/null | awk 'NR==2{print $4}'); LIBERO_MB=${LIBERO_MB:-0}
+LIBERO_MB=$R_LIBERO
 SERVE_MB=400; [[ $DO_CLAMAV -eq 1 && ! -d /var/lib/clamav ]] && SERVE_MB=1500
 if (( LIBERO_MB < SERVE_MB )); then
     fail "Spazio libero insufficiente in /var: ${LIBERO_MB} MB (ne servono circa ${SERVE_MB}). Libera spazio o usa --no-clamav."
     PROBLEMA=1
 else ok "Spazio libero: ${LIBERO_MB} MB"; fi
-RAM_MB=$(awk '/^MemTotal:/{printf "%d", $2/1024}' /proc/meminfo 2>/dev/null); RAM_MB=${RAM_MB:-0}
+RAM_MB=$R_RAM
 if [[ $DO_CLAMAV -eq 1 ]] && (( RAM_MB > 0 && RAM_MB < 1800 )); then
     warn "Memoria: ${RAM_MB} MB. ClamAV ne usa circa 1 GB e potrebbe rallentare molto: valuta --no-clamav"
 else ok "Memoria: ${RAM_MB} MB"; fi

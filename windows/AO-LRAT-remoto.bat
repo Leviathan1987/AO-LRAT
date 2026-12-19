@@ -143,6 +143,8 @@ set /p "CFG_SERVER_PORTA=  Porta SSH [!CFG_SERVER_PORTA!]: "
 if not defined CFG_SERVER_UTENTE ( echo [ERRORE] Utente obbligatorio: configurazione non salvata. & exit /b 1 )
 if not defined CFG_SERVER_INDIRIZZO ( echo [ERRORE] Indirizzo obbligatorio: configurazione non salvata. & exit /b 1 )
 echo.
+echo   Il controllo preliminare: internet, spazio, memoria verra' fatto sul server, prima di iniziare.
+echo.
 echo   Altre impostazioni, Invio = valore tra parentesi quadre:
 set "PD=1" & if /i "!CFG_PROFILO!"=="completo" set "PD=2"
 echo   Profilo di scansione:

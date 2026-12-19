@@ -220,6 +220,11 @@ Nel repository non ci sono dati di nessun utente. **Alla prima esecuzione** lo s
 lanciatore Windows) fa poche domande, salva le risposte in `ao-lrat.conf` accanto allo script e avvia
 subito l'assessment. **Dalle volte successive basta lanciarlo, senza domande.**
 
+In modalità locale, subito dopo la scelta del computer, viene eseguito il **controllo preliminare**
+(internet, spazio libero in `/var`, memoria): se memoria o spazio non bastano per ClamAV, la domanda
+"Saltare ClamAV?" propone già **sì**. In modalità remota il controllo viene fatto sul server, prima
+dell'installazione.
+
 Le domande sono sempre tutte mostrate, ciascuna con il suo valore predefinito tra parentesi quadre:
 premendo solo Invio si accetta il valore proposto.
 
@@ -265,7 +270,7 @@ entrambi i profili.
 
 | Fase | Cosa succede | Durata tipica |
 |---|---|---|
-| Controllo preliminare | Verifica internet, spazio libero in `/var`, memoria; spiega cosa manca e si ferma solo se l'assessment non potrebbe riuscire | secondi |
+| Controllo preliminare | Verifica internet, spazio libero in `/var`, memoria (in locale già durante la configurazione guidata, prima della scelta del profilo); spiega cosa manca e si ferma solo se l'assessment non potrebbe riuscire | secondi |
 | Installazione (solo la prima volta) | Pacchetti mancanti, EPEL su RHEL e derivate, Lynis da GitHub, baseline rkhunter | 3–10 min |
 | Aggiornamento dati | Firme ClamAV, database rkhunter, definizioni OVAL: **solo se più vecchi di un giorno** | 0–5 min |
 | `[1/8]` … `[8/8]` | Le otto fasi dell'assessment, ciascuna con tempo trascorso e durata tipica | **5–15 min** (rapido), **20–45 min** (completo) |
@@ -477,10 +482,10 @@ bash test/esegui-test.sh
 
 I test simulano le distribuzioni (file `os-release` finti), i gestori pacchetti, gli strumenti di
 sicurezza e SSH con piccoli programmi di prova che restituiscono output realistici. Girano in una
-cartella temporanea, **senza root e senza modificare il sistema**, e verificano (42 prove):
+cartella temporanea, **senza root e senza modificare il sistema**, e verificano (44 prove):
 rilevamento di 8 distribuzioni e rifiuto di quelle non supportate, EPEL, report Word/HTML/CSV validi,
 **rischio = impatto × probabilità su ogni riga**, profili rapido e completo, report anonimo,
-configurazione guidata (tutte le domande, risposte salvate, seconda esecuzione senza domande, domande a ogni avvio con `CHIEDI_SEMPRE`, permessi 600), modalità remota con verifica
+configurazione guidata (tutte le domande, risposte salvate, seconda esecuzione senza domande, domande a ogni avvio con `CHIEDI_SEMPRE`, controllo preliminare prima del profilo e ClamAV sconsigliato con poca memoria, permessi 600), modalità remota con verifica
 SHA-256, **blocco di uno script alterato**, pulizia del server, download dal browser (accesso senza
 codice e tentativi di uscire dalla cartella rifiutati).
 

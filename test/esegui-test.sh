@@ -154,6 +154,12 @@ if command -v script >/dev/null; then
     printf '\n\n\n\n\n\n\n\n\nn\n' | HOME="$T/home" PATH="$T/bin:$PATH" AUDIT_TEST_OSREL="$T/osrel/ubuntu" script -qec "bash $W/AO-LRAT.sh" /dev/null > "$T/w3.txt" 2>&1
     grep -q "domande di avvio" "$T/w3.txt" && grep -q "Report Word" "$T/w3.txt" && grep -q '^PROFILO=completo' "$W/ao-lrat.conf" && grep -q '^CHIEDI_SEMPRE=si' "$W/ao-lrat.conf"
     esito "CHIEDI_SEMPRE=si: domande a ogni avvio, risposte precedenti come default" $?
+    awk '/Controllo preliminare di questo computer/{c=NR} /Profilo di scansione/{p=NR} END{exit !(c && p && c<p)}' "$T/w1.txt"
+    esito "controllo preliminare mostrato prima della scelta del profilo" $?
+    W4="$T/wiz4"; mkdir -p "$W4"; cp "$REPO/AO-LRAT.sh" "$W4/"
+    printf '\n\n\n\n\n\n\n\n\nn\n' | AO_LRAT_TEST_RAM=1024 HOME="$T/home" PATH="$T/bin:$PATH" AUDIT_TEST_OSREL="$T/osrel/ubuntu" script -qec "bash $W4/AO-LRAT.sh" /dev/null > "$T/w4.txt" 2>&1
+    grep -q "consigliato saltare ClamAV" "$T/w4.txt" && grep -q '^NO_CLAMAV=si' "$W4/ao-lrat.conf"
+    esito "poca memoria: proposto di saltare ClamAV" $?
 else
     echo "  (saltati: comando 'script' non disponibile)"
 fi
