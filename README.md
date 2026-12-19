@@ -21,28 +21,30 @@ integro (SHA-256), esegue l'analisi, riporta i risultati sul PC e ripulisce il s
 
 ## ⚡ Tutto con un solo comando
 
-Copiare **una riga** nel terminale e premere Invio: scarica AO-LRAT, entra nella cartella e avvia
-l'assessment. Serve solo `git` (sezione 2).
+Copiare **una riga** nel terminale e premere Invio: scarica AO-LRAT nella home (o lo **aggiorna**, se
+c'è già), entra nella cartella e avvia l'assessment. Funziona sia la prima volta sia le successive.
+Serve solo `git` (sezione 2).
 
 **Dentro la macchina da analizzare** (Linux) — alla prima domanda rispondere **1**, poi Invio a tutto:
 
 ```bash
-git clone https://github.com/Leviathan1987/AO-LRAT.git && cd AO-LRAT && bash AO-LRAT.sh
+cd ~ && (git -C AO-LRAT pull 2>/dev/null || git clone https://github.com/Leviathan1987/AO-LRAT.git) && cd AO-LRAT && bash AO-LRAT.sh
 ```
 
 **Da fuori, da un PC Linux, macOS o WSL** — rispondere **2**, poi utente e indirizzo del server:
 
 ```bash
-git clone https://github.com/Leviathan1987/AO-LRAT.git && cd AO-LRAT && bash AO-LRAT.sh
+cd ~ && (git -C AO-LRAT pull 2>/dev/null || git clone https://github.com/Leviathan1987/AO-LRAT.git) && cd AO-LRAT && bash AO-LRAT.sh
 ```
 
 **Da fuori, da un PC Windows** (PowerShell) — inserire utente e indirizzo del server:
 
 ```powershell
-git clone https://github.com/Leviathan1987/AO-LRAT.git; cd AO-LRAT; windows\AO-LRAT-remoto.bat
+cd $HOME; if (Test-Path AO-LRAT) { git -C AO-LRAT pull } else { git clone https://github.com/Leviathan1987/AO-LRAT.git }; cd AO-LRAT; windows\AO-LRAT-remoto.bat
 ```
 
-Le volte successive, dalla cartella `AO-LRAT`: `bash AO-LRAT.sh` (Windows: `windows\AO-LRAT-remoto.bat`).
+La stessa riga va bene anche le volte successive; in alternativa, dalla cartella `AO-LRAT`:
+`bash AO-LRAT.sh` (Windows: `windows\AO-LRAT-remoto.bat`).
 Per saltare le domande da fuori: `bash AO-LRAT.sh --remoto <utente>@<indirizzo-server>`.
 
 ---
