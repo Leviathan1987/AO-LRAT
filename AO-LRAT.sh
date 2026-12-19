@@ -6,7 +6,7 @@
 #  chkrootkit, rkhunter, ClamAV) e produce una tabella dei rischi calcolati
 #  con lo schema  RISCHIO = IMPATTO x PROBABILITA'  (scale 1-5, rischio 1-25).
 #
-#  Avvio:  bash AO-LRAT.sh   (oppure  ao-lrat  se installato con install.sh)
+#  Avvio:  bash AO-LRAT.sh
 #    La prima volta fa poche domande (configurazione guidata) e le salva in
 #    ao-lrat.conf; dalle volte successive parte da solo: in locale si rilancia
 #    con sudo, in modalita' remota entra nel server via SSH.
@@ -24,8 +24,7 @@
 #    --pulisci                 a fine assessment rimuove gli strumenti installati
 #    --solo-installazione      installa gli strumenti e si ferma
 #    --reinstalla              ripete l'installazione
-#    --aggiorna                scarica l'ultima versione di AO-LRAT da GitHub
-#    --disinstalla             rimuove il comando ao-lrat installato da install.sh
+#    --aggiorna                aggiorna la copia clonata (git pull)
 #    --config FILE             usa un altro file di configurazione
 #    --non-interattivo         nessuna domanda (automazioni; usato sul server remoto)
 #    --versione, --help
@@ -37,7 +36,7 @@
 # =============================================================================
 
 set -uo pipefail
-VERSIONE_SCRIPT="2.3"
+VERSIONE_SCRIPT="2.4"
 REPO_URL="https://github.com/Leviathan1987/AO-LRAT"
 INIZIO=$(date +%s)
 
@@ -77,38 +76,23 @@ while [[ $# -gt 0 ]]; do
         --remoto)             if [[ -n "${2:-}" && "${2}" != -* ]]; then REMOTO="$2"; shift; else REMOTO="DA_CONFIG"; fi ;;
         -p|--porta)           CLI_PORTA="${2:-}"; shift ;;
         --aggiorna)           AZIONE=aggiorna ;;
-        --disinstalla)        AZIONE=disinstalla ;;
         --versione|--version) echo "AO-LRAT $VERSIONE_SCRIPT"; exit 0 ;;
         -h|--help)            sed -n '3,/^# ====/p' "${BASH_SOURCE[0]}" 2>/dev/null | sed '$d'; exit 0 ;;
         *) echo "Opzione sconosciuta: $1  (usa --help)"; exit 1 ;;
     esac
     shift
 done
-# percorso reale dello script (anche se lanciato dal collegamento ~/.local/bin/ao-lrat)
+# percorso reale dello script (anche se lanciato tramite un collegamento simbolico)
 SELF="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")"
 DIR_SCRIPT="$(cd "$(dirname "$SELF")" 2>/dev/null && pwd)"
 si() { [[ "${1,,}" =~ ^(1|si|sì|s|yes|y|true)$ ]]; }
 
-# --- aggiornamento e disinstallazione del comando installato con install.sh
+# --- aggiornamento della copia clonata con git
 if [[ "$AZIONE" == aggiorna ]]; then
     step "Aggiornamento di AO-LRAT in $DIR_SCRIPT"
     if [[ -d "$DIR_SCRIPT/.git" ]] && command -v git >/dev/null; then
         git -C "$DIR_SCRIPT" pull --ff-only && ok "Aggiornato: $(bash "$SELF" --versione)"
-    elif command -v curl >/dev/null; then
-        T=$(mktemp -d) && curl -fsSL "$REPO_URL/archive/refs/heads/main.tar.gz" | tar xz -C "$T" --strip-components=1 \
-            && cp -R "$T"/. "$DIR_SCRIPT"/ && rm -rf "$T" && ok "Aggiornato: $(bash "$SELF" --versione)"
-    else fail "Servono git o curl per aggiornare."; exit 1; fi
-    exit 0
-fi
-if [[ "$AZIONE" == disinstalla ]]; then
-    LINK="$HOME/.local/bin/ao-lrat"
-    [[ -L "$LINK" ]] && rm -f "$LINK" && ok "Rimosso il comando $LINK"
-    if [[ "$DIR_SCRIPT" == "$HOME/.local/share/ao-lrat" ]]; then
-        read -r -p "  Cancellare anche $DIR_SCRIPT (configurazione compresa)? [s/N]: " r </dev/tty
-        si "$r" && rm -rf "$DIR_SCRIPT" && ok "Rimossa $DIR_SCRIPT"
-    fi
-    echo "  Gli strumenti di sicurezza installati restano: per toglierli usare 'sudo bash AO-LRAT.sh --pulisci'"
-    echo "  oppure rimuoverli con il gestore pacchetti. I risultati degli assessment non vengono toccati."
+    else fail "Aggiornamento possibile solo per una copia ottenuta con git clone (e con git installato)."; exit 1; fi
     exit 0
 fi
 

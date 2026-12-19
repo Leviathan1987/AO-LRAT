@@ -108,7 +108,6 @@ echo "AO-LRAT - test automatici (cartella temporanea: $T)"
 
 echo "-- sintassi"
 bash -n "$REPO/AO-LRAT.sh"; esito "AO-LRAT.sh: sintassi bash" $?
-bash -n "$REPO/install.sh"; esito "install.sh: sintassi bash" $?
 sed -n '/^python3 - <<.PY.$/,/^PY$/p' "$REPO/AO-LRAT.sh" | sed '1d;$d' > "$T/a.py"; python3 -m py_compile "$T/a.py"; esito "analisi Python: sintassi" $?
 
 echo "-- distribuzioni (installazione simulata + assessment)"

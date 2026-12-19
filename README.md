@@ -19,10 +19,25 @@ il server. La prima volta fa poche domande (configurazione guidata); poi parte c
 
 *Le immagini e i file in `esempi/` sono generati con i dati simulati dei test (sezione 10), non provengono da una macchina reale.*
 
+## Avvio rapido
+
+Prerequisiti: `git` sulla macchina da cui si lancia; per l'uso da fuori, server SSH attivo sulla
+macchina da analizzare (dettagli nella sezione 3).
+
+| Dove si lancia | Comandi | Prima domanda |
+|---|---|---|
+| **Dentro** la macchina da analizzare (Linux) | `git clone https://github.com/Leviathan1987/AO-LRAT.git`<br>`cd AO-LRAT`<br>`bash AO-LRAT.sh` | **1** (questo computer) |
+| **Da fuori**, da un PC Linux, macOS o WSL | `git clone https://github.com/Leviathan1987/AO-LRAT.git`<br>`cd AO-LRAT`<br>`bash AO-LRAT.sh` | **2**, poi utente e indirizzo del server |
+| **Da fuori**, da un PC Windows (PowerShell) | `git clone https://github.com/Leviathan1987/AO-LRAT.git`<br>`cd AO-LRAT`<br>`windows\AO-LRAT-remoto.bat` | Utente e indirizzo del server |
+
+Alle altre domande basta **Invio** (valori consigliati). Alla fine: tabella dei rischi a schermo e
+report a semaforo `report.html` (sezione 7).
+
 ---
 
 ## Indice
 
+- [Avvio rapido](#avvio-rapido)
 1. [Fonti integrate](#1-fonti-integrate)
 2. [Requisiti](#2-requisiti)
 3. [Installazione e avvio (passo passo)](#3-installazione-e-avvio-passo-passo)
@@ -96,7 +111,7 @@ eseguita da lì.
 
 | Sistema | Cosa serve |
 |---|---|
-| Linux / macOS / WSL | `git` (oppure `curl` per l'installatore), `bash` 4+, `ssh`, `scp`, `sha256sum`/`shasum` (di solito già presenti) |
+| Linux / macOS / WSL | `git`, `bash` 4+, `ssh`, `scp`, `sha256sum`/`shasum` (di solito già presenti) |
 | Windows | **Git per Windows** (per `git clone`), **client OpenSSH** (già incluso in Windows 10/11; altrimenti Impostazioni → App → Funzionalità facoltative → *Client OpenSSH*) `certutil` (incluso in Windows) e il lanciatore `windows/AO-LRAT-remoto.bat` del repository |
 
 Dati da inserire (una sola volta, nella configurazione guidata): **utente e indirizzo del server**,
@@ -142,39 +157,13 @@ bash AO-LRAT.sh
 Se `git` non è installato: `sudo apt install -y git` (Debian/Ubuntu), `sudo dnf install -y git`
 (RHEL/Fedora), `sudo zypper install -y git` (SUSE), `sudo pacman -S git` (Arch).
 
-Alla prima esecuzione parte la **configurazione guidata** (punto 3.6): ogni domanda ha un valore
+Alla prima esecuzione parte la **configurazione guidata** (punto 3.5): ogni domanda ha un valore
 predefinito, quindi per questo metodo basta premere **Invio** a ciascuna. Lo script si rilancia
 da solo con `sudo` (chiede la password), controlla rete, spazio e memoria, installa ciò che manca ed
 esegue l'assessment. Le volte successive basta `bash AO-LRAT.sh` dalla cartella `AO-LRAT`
 (per aggiornare prima: `git pull`).
 
-### 3.3 Metodo rapido – installatore con un solo comando (facoltativo)
-
-In alternativa al Metodo A, senza bisogno di git:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/Leviathan1987/AO-LRAT/main/install.sh | bash
-```
-
-L'installatore (`install.sh`, nel repository) scarica AO-LRAT in `~/.local/share/ao-lrat`, crea il
-comando **`ao-lrat`** in `~/.local/bin` (aggiungendolo al PATH se serve) e propone di avviare subito il
-primo assessment. Lavora solo nella home dell'utente, senza root. Da quel momento, da qualsiasi
-cartella:
-
-| Comando | Effetto |
-|---|---|
-| `ao-lrat` | Assessment con la configurazione salvata |
-| `ao-lrat --aggiorna` | Scarica l'ultima versione da GitHub |
-| `ao-lrat --disinstalla` | Rimuove il comando (e, a richiesta, la cartella di installazione) |
-
-Dopo un `git clone` lo stesso installatore si usa così: `bash install.sh` (collega il comando al
-repository clonato invece di scaricarne un altro).
-
-> **Nota di sicurezza.** `curl … | bash` esegue subito il file scaricato. Chi preferisce leggerlo
-> prima: `curl -fsSL https://raw.githubusercontent.com/Leviathan1987/AO-LRAT/main/install.sh -o install.sh`,
-> poi `less install.sh`, poi `bash install.sh`.
-
-### 3.4 Metodo B – da fuori, con Linux, macOS o WSL
+### 3.3 Metodo B – da fuori, con Linux, macOS o WSL
 
 Sul **PC dell'operatore** (non sul server):
 
@@ -194,7 +183,7 @@ Lo script usa una sola connessione SSH (la password SSH viene chiesta una volta)
 dal server e indica il report a semaforo da aprire. Cartella dei risultati: `./risultati/` dentro il
 repository clonato (oppure `~/AO-LRAT-risultati`, o quella scelta nella configurazione).
 
-### 3.5 Metodo C – da fuori, con Windows
+### 3.4 Metodo C – da fuori, con Windows
 
 Requisiti sul PC: **Git per Windows** (`winget install --id Git.Git -e`, oppure da
 <https://git-scm.com/download/win>) e il **client OpenSSH**, già presente in Windows 10/11.
@@ -214,7 +203,7 @@ eseguirlo, porta i risultati in `windows\risultati\`, ripulisce il server e apre
 semaforo** nel browser. In alternativa, senza configurazione:
 `windows\AO-LRAT-remoto.bat <utente>@<indirizzo-server> -p 2222 --completo --no-clamav --anonimo`.
 
-### 3.6 Configurazione guidata
+### 3.5 Configurazione guidata
 
 Nel repository non ci sono dati di nessun utente. **Alla prima esecuzione** lo script (o il
 lanciatore Windows) fa poche domande, salva le risposte in `ao-lrat.conf` accanto allo script e avvia
@@ -268,7 +257,7 @@ entrambi i profili.
 - Nei comandi di questo README `<utente>`, `<indirizzo-server>` e `<nome>` sono segnaposto da
   sostituire con i propri valori.
 
-### 3.7 Aggiornare, ripartire da zero, rimuovere
+### 3.6 Aggiornare, ripartire da zero, rimuovere
 
 | Obiettivo | Comandi (sulla macchina dove si trova la cartella `AO-LRAT`) | Note |
 |---|---|---|
@@ -278,13 +267,12 @@ entrambi i profili.
 | **Ripartire da zero** (copia nuova, nessuna risposta salvata) | `cd ~ && rm -rf ~/AO-LRAT && git clone https://github.com/Leviathan1987/AO-LRAT.git` | Necessario se la cartella è stata clonata con una versione vecchia: `git clone` **non** sovrascrive una cartella esistente |
 | **Cancellare i risultati** degli assessment | `rm -rf ~/AO-LRAT-<nome>-*` (e, sul PC, `risultati/` o `windows\risultati\`) | I report descrivono le debolezze della macchina: eliminarli quando non servono più |
 | **Rimuovere gli strumenti** installati | `sudo bash AO-LRAT.sh --pulisci` | Toglie i pacchetti aggiunti dallo script e `/opt/ao-lrat`; in alternativa ripristinare lo snapshot |
-| **Rimuovere il comando** `ao-lrat` | `ao-lrat --disinstalla` | Solo se installato con `install.sh` |
 
 `<nome>` è il nome della macchina usato nel report (nome host o etichetta scelta). Su Windows la
 copia vecchia si cancella con `Remove-Item -Recurse -Force $HOME\AO-LRAT` (PowerShell) prima del nuovo
 `git clone`.
 
-### 3.8 Cosa aspettarsi
+### 3.7 Cosa aspettarsi
 
 | Fase | Cosa succede | Durata tipica |
 |---|---|---|
@@ -315,8 +303,7 @@ copia vecchia si cancella con `Remove-Item -Recurse -Force $HOME\AO-LRAT` (Power
 | `--pulisci` | A fine assessment **rimuove i pacchetti installati dallo script** e `/opt/ao-lrat` |
 | `--solo-installazione` | Installa gli strumenti e si ferma |
 | `--reinstalla` | Ripete l'installazione anche se gli strumenti ci sono già |
-| `--aggiorna` | Scarica l'ultima versione di AO-LRAT (git pull, oppure archivio da GitHub) |
-| `--disinstalla` | Rimuove il comando `ao-lrat` creato da `install.sh` |
+| `--aggiorna` | Aggiorna la copia clonata all'ultima versione (`git pull`) |
 | `--config FILE` | Usa un file di configurazione diverso da `ao-lrat.conf` |
 | `--non-interattivo` | Nessuna domanda e nessun file di configurazione letto (automazioni; usato dallo script stesso sul server remoto) |
 | `--versione`, `--help` | Versione e istruzioni |
@@ -487,7 +474,6 @@ e come lo mitiga:
 | **Report** con l'elenco delle debolezze | Chi li legge sa dove attaccare | Cartelle dei risultati con permessi **700**, log e configurazione **600**, opzione `--anonimo` | Non pubblicare i report (né nel repository: `risultati/` è in `.gitignore`) |
 | Download del report dal browser | Porta aperta temporaneamente | Solo indirizzo di rete locale, solo la cartella dei risultati, link con codice casuale, chiusura dopo l'uso o 15 minuti, regola firewall rimossa | Usarlo solo su reti fidate; `--no-condividi` per disattivarlo |
 | **Strumenti installati** | Pacchetti in più e servizio di aggiornamento ClamAV (`clamav-freshclam`) sulla macchina analizzata | Elenco dei pacchetti aggiunti salvato; `--pulisci` li rimuove; Lynis eseguito da `/opt/ao-lrat` senza installazione; nessun pandoc o libreria esterna | Snapshot prima dell'assessment oppure `--pulisci` |
-| `curl … \| bash` (installatore) | Esecuzione di codice scaricato senza leggerlo | Solo HTTPS dal repository ufficiale, installatore breve e senza root | Variante "leggi prima di eseguire" nella sezione 3.3 |
 | Configurazione | Indirizzo e utente del server su disco | `ao-lrat.conf` con permessi 600, escluso da git, nessuna password salvata | — |
 
 ---
@@ -519,7 +505,6 @@ generato con gli stessi dati simulati: `bash test/esegui-test.sh --esempio esemp
 ```
 AO-LRAT/
 ├── AO-LRAT.sh                  script unico (Bash + analisi in Python, solo libreria standard)
-├── install.sh                  installatore del comando ao-lrat (facoltativo)
 ├── windows/AO-LRAT-remoto.bat  lanciatore per Windows (uso da fuori)
 ├── ao-lrat.conf.example        modello di configurazione (la guidata crea ao-lrat.conf)
 ├── test/esegui-test.sh         test automatici con simulatori
@@ -560,14 +545,13 @@ Fasi di `AO-LRAT.sh`:
 | `WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!` | La VM è stata reinstallata con lo stesso IP e ha una nuova chiave SSH | Verificare che l'impronta sia quella del proprio server, poi `ssh-keygen -R <indirizzo-server>` |
 | `Permission denied` con ssh/scp | Password errata (spesso per layout di tastiera diverso al momento della creazione) | Reimpostarla dalla console della VM: `sudo passwd utente` |
 | `git clone` dà `fatal: could not create work tree dir 'AO-LRAT': No such file or directory` | La cartella `AO-LRAT` è stata cancellata mentre il terminale era al suo interno: la cartella corrente non esiste più | Tornare nella home con `cd ~` e ripetere `git clone` |
-| L'output non corrisponde al README (es. compare `FASE 4`, manca `report.html`, non fa le domande) | Nella cartella c'è ancora una copia clonata con una versione precedente; `git clone` non l'ha sovrascritta | Ripartire da zero (sezione 3.7) e controllare con `bash AO-LRAT.sh --versione` |
+| L'output non corrisponde al README (es. compare `FASE 4`, manca `report.html`, non fa le domande) | Nella cartella c'è ancora una copia clonata con una versione precedente; `git clone` non l'ha sovrascritta | Ripartire da zero (sezione 3.6) e controllare con `bash AO-LRAT.sh --versione` |
 | `bash AO-LRAT.sh` dà `syntax error near unexpected token` e il file inizia con `<!DOCTYPE html>` | È stata scaricata la pagina web di GitHub (es. `wget https://github.com/...`) invece dello script | Usare `git clone` (sezione 3) oppure l'indirizzo `raw.githubusercontent.com`; controllare con `head -1 AO-LRAT.sh` |
 | `bad interpreter` o `$'\r': command not found` | Il file è passato da Windows con gli "a capo" CRLF | `sed -i 's/\r$//' AO-LRAT.sh` (non serve se scaricato da GitHub) |
 | Lunga pausa alla prima esecuzione (baseline rkhunter, firme ClamAV) | Calcolo dell'impronta dei file di sistema e download di ~300 MB di firme, solo la prima volta | Attendere; dalle volte successive firme e database vengono riscaricati solo se più vecchi di un giorno |
 | La VM si blocca con `rcu_preempt detected stalls on CPUs` | VirtualBox sopra Hyper-V (WSL2) con più vCPU | Impostare **1 vCPU**, oppure avviare Windows senza Hyper-V (`bcdedit /set hypervisorlaunchtype off`) |
 | Lynis o ClamAV sembrano bloccati | Scansioni lunghe su VM lente | Ogni fase mostra `[n/8]`, il tempo trascorso e la durata tipica; il profilo rapido (predefinito) limita ClamAV alle cartelle a rischio, `--no-clamav` lo salta |
 | Il link per scaricare il report non si apre dal PC | Il PC non è sulla stessa rete della macchina (es. solo NAT in VirtualBox) | Usare la scheda *solo host* oppure `scp` (sezione 8) |
-| `ao-lrat: command not found` dopo l'installatore | Il terminale è stato aperto prima che `~/.local/bin` entrasse nel PATH | `source ~/.bashrc` oppure aprire un nuovo terminale |
 
 ---
 
@@ -588,7 +572,7 @@ Fasi di `AO-LRAT.sh`:
 - rkhunter non ha nuove versioni dal 2018: non riconosce i rootkit più recenti.
 - Gli strumenti installati **modificano la macchina analizzata**: usare uno snapshot o `--pulisci`.
 - Su Arch `pacman -Sy` aggiorna gli indici senza aggiornare il sistema (aggiornamento parziale).
-- La versione 2.3 è stata verificata con i test automatici (sezione 10) per Ubuntu, Debian, Rocky,
+- La versione 2.4 è stata verificata con i test automatici (sezione 10) per Ubuntu, Debian, Rocky,
   AlmaLinux, Fedora, openSUSE, Arch e Mint; l'uso su macchine reali va confermato per ogni famiglia.
   Il lanciatore Windows non è coperto dai test automatici.
 
