@@ -37,7 +37,7 @@
 # =============================================================================
 
 set -uo pipefail
-VERSIONE_SCRIPT="2.2"
+VERSIONE_SCRIPT="2.3"
 REPO_URL="https://github.com/Leviathan1987/AO-LRAT"
 INIZIO=$(date +%s)
 
@@ -238,7 +238,7 @@ configurazione_guidata() {
     else
         CFG_CONDIVIDI="${CFG_CONDIVIDI:-chiedi}"
     fi
-    chiedi_sn CFG_CHIEDI_SEMPRE "Fare queste domande a ogni avvio? (no = le prossime volte parte subito)" "${CFG_CHIEDI_SEMPRE:-no}"
+    chiedi_sn CFG_CHIEDI_SEMPRE "Fare queste domande a ogni avvio? (n = le prossime volte parte subito)" "${CFG_CHIEDI_SEMPRE:-si}"
     ( umask 077
       cat > "$CONF" <<EOF
 # ao-lrat.conf - creato dalla configurazione guidata il $(date '+%d/%m/%Y %H:%M')

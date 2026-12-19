@@ -142,8 +142,8 @@ grep -q "\[8/8\]" "$T/p1.txt"; esito "avanzamento a fasi [n/8]" $?
 echo "-- configurazione guidata"
 if command -v script >/dev/null; then
     W="$T/wiz"; mkdir -p "$W"; cp "$REPO/AO-LRAT.sh" "$W/"
-    # risposte: computer=Invio, profilo=2, cartella/nome=Invio, anonimo=s, clamav/pulisci/download/ogni-avvio=Invio, poi "n" al download
-    printf '\n2\n\n\ns\n\n\n\nn\n' | HOME="$T/home" PATH="$T/bin:$PATH" AUDIT_TEST_OSREL="$T/osrel/ubuntu" script -qec "bash $W/AO-LRAT.sh" /dev/null > "$T/w1.txt" 2>&1
+    # risposte: computer=Invio, profilo=2 (ClamAV non chiesto), cartella/nome=Invio, anonimo=s, pulisci/download=Invio, ogni-avvio=n, poi "n" al download
+    printf '\n2\n\n\ns\n\n\nn\nn\n' | HOME="$T/home" PATH="$T/bin:$PATH" AUDIT_TEST_OSREL="$T/osrel/ubuntu" script -qec "bash $W/AO-LRAT.sh" /dev/null > "$T/w1.txt" 2>&1
     grep -q '^MODALITA=locale' "$W/ao-lrat.conf" 2>/dev/null; esito "prima esecuzione: configurazione salvata" $?
     [[ $(grep -oE 'Profilo: 1 rapido|Cartella per i risultati|Nome della macchina|Report anonimo|Saltare del tutto ClamAV|Rimuovere gli strumenti|download del report dal browser\?|a ogni avvio\?' "$T/w1.txt" | wc -l) -ge 7 ]] && grep -q 'Nmap su tutte le 65535' "$T/w1.txt"; esito "domande e spiegazione dei profili mostrate" $?
     grep -q 'Profilo completo: ClamAV incluso' "$T/w1.txt" && ! grep -q 'Saltare del tutto ClamAV' "$T/w1.txt" && grep -q '^NO_CLAMAV=no' "$W/ao-lrat.conf"; esito "profilo completo: ClamAV incluso senza chiedere" $?
@@ -162,6 +162,7 @@ if command -v script >/dev/null; then
     printf '\n\n\n\n\n\n\n\n\nn\n' | AO_LRAT_TEST_RAM=1024 HOME="$T/home" PATH="$T/bin:$PATH" AUDIT_TEST_OSREL="$T/osrel/ubuntu" script -qec "bash $W4/AO-LRAT.sh" /dev/null > "$T/w4.txt" 2>&1
     grep -q "consigliato saltarlo" "$T/w4.txt" && grep -q '^NO_CLAMAV=si' "$W4/ao-lrat.conf"
     esito "poca memoria, profilo rapido: proposto di saltare ClamAV" $?
+    grep -q '^CHIEDI_SEMPRE=si' "$W4/ao-lrat.conf"; esito "domande a ogni avvio: predefinito si" $?
 else
     echo "  (saltati: comando 'script' non disponibile)"
 fi

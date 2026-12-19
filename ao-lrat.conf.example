@@ -56,6 +56,6 @@ PULISCI=no
 # chiedi = lo propone, si = lo avvia senza chiedere, no = mai.
 CONDIVIDI=chiedi
 
-# si = a ogni avvio ripropone le domande (Invio = conferma la risposta precedente);
+# si = a ogni avvio ripropone le domande (Invio = conferma la risposta precedente) - predefinito;
 # no = le domande si fanno solo la prima volta o con --configura
-CHIEDI_SEMPRE=no
+CHIEDI_SEMPRE=si

@@ -162,7 +162,8 @@ set /p "CFG_ETICHETTA=  Nome della macchina nel report, Invio = nome host [!CFG_
 call :chiedi_sn CFG_ANONIMO "Report anonimo, senza nome host, IP e utente?"
 if /i "!CFG_PROFILO!"=="completo" ( set "CFG_NO_CLAMAV=no" & echo   [OK] Profilo completo: ClamAV incluso, firme complete e scansione estesa ) else ( call :chiedi_sn CFG_NO_CLAMAV "Saltare del tutto ClamAV?" )
 call :chiedi_sn CFG_PULISCI "Rimuovere gli strumenti installati a fine assessment?"
-call :chiedi_sn CFG_CHIEDI_SEMPRE "Fare queste domande a ogni avvio? no = le prossime volte parte subito"
+if not defined CFG_CHIEDI_SEMPRE set "CFG_CHIEDI_SEMPRE=si"
+call :chiedi_sn CFG_CHIEDI_SEMPRE "Fare queste domande a ogni avvio? n = le prossime volte parte subito"
 :guidata_salva
 > "!CONF_NUOVO!" (
     echo # ao-lrat.conf - creato dalla configurazione guidata di AO-LRAT-remoto.bat

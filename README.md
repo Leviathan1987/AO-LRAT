@@ -218,7 +218,7 @@ semaforo** nel browser. In alternativa, senza configurazione:
 
 Nel repository non ci sono dati di nessun utente. **Alla prima esecuzione** lo script (o il
 lanciatore Windows) fa poche domande, salva le risposte in `ao-lrat.conf` accanto allo script e avvia
-subito l'assessment. **Dalle volte successive basta lanciarlo, senza domande.**
+subito l'assessment. Dalle volte successive le domande ricompaiono **già compilate** con le risposte date (basta Invio); chi preferisce che lo script parta subito risponde **n** all'ultima domanda.
 
 In modalità locale, subito dopo la scelta del computer, viene eseguito il **controllo preliminare**
 (internet, spazio libero in `/var`, memoria), **una volta sola**: dopo il passaggio a sudo vengono
@@ -240,14 +240,15 @@ premendo solo Invio si accetta il valore proposto.
 | Saltare del tutto ClamAV (**solo profilo rapido**: con il completo ClamAV è sempre incluso) | `NO_CLAMAV` | no |
 | Rimuovere gli strumenti a fine assessment | `PULISCI` | no |
 | Offrire il download del report dal browser (solo locale) | `CONDIVIDI` | sì (`chiedi`) |
-| Fare le domande **a ogni avvio** | `CHIEDI_SEMPRE` | no (solo la prima volta) |
+| Fare le domande **a ogni avvio** | `CHIEDI_SEMPRE` | sì |
 
 Rifacendo la configurazione, i valori predefiniti diventano le risposte date la volta precedente.
 
-Con **`CHIEDI_SEMPRE=si`** le domande vengono riproposte a ogni avvio, già compilate con le risposte
-precedenti: basta Invio per confermarle o si cambia solo quella che serve (utile se si analizzano
-macchine diverse o si alterna tra i due profili). Con `no` (predefinito) dopo la prima volta lo
-script parte subito; le domande si possono comunque rifare con `--configura`.
+Con **`CHIEDI_SEMPRE=si`** (predefinito) le domande vengono riproposte a ogni avvio, già compilate
+con le risposte precedenti: basta Invio per confermarle o si cambia solo quella che serve (utile se si
+analizzano macchine diverse o si alterna tra i due profili). Rispondendo **n** all'ultima domanda,
+dalle volte successive lo script parte subito; le domande si possono comunque rifare con
+`--configura` (e lì rimettere **s**).
 
 Come scegliere il profilo:
 
@@ -587,7 +588,7 @@ Fasi di `AO-LRAT.sh`:
 - rkhunter non ha nuove versioni dal 2018: non riconosce i rootkit più recenti.
 - Gli strumenti installati **modificano la macchina analizzata**: usare uno snapshot o `--pulisci`.
 - Su Arch `pacman -Sy` aggiorna gli indici senza aggiornare il sistema (aggiornamento parziale).
-- La versione 2.2 è stata verificata con i test automatici (sezione 10) per Ubuntu, Debian, Rocky,
+- La versione 2.3 è stata verificata con i test automatici (sezione 10) per Ubuntu, Debian, Rocky,
   AlmaLinux, Fedora, openSUSE, Arch e Mint; l'uso su macchine reali va confermato per ogni famiglia.
   Il lanciatore Windows non è coperto dai test automatici.
 
