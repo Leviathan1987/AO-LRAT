@@ -6,40 +6,40 @@
 #  chkrootkit, rkhunter, ClamAV) e produce una tabella dei rischi calcolati
 #  con lo schema  RISCHIO = IMPATTO x PROBABILITA'  (scale 1-5, rischio 1-25).
 #
-#  Uso dentro la macchina (root):
-#    sudo bash AO-LRAT.sh                       installa cio' che manca + assessment
-#    sudo bash AO-LRAT.sh --no-clamav           salta ClamAV (la scansione piu' lenta)
-#    sudo bash AO-LRAT.sh --solo-installazione  installa gli strumenti e si ferma
-#    sudo bash AO-LRAT.sh --reinstalla          ripete l'installazione
-#    sudo bash AO-LRAT.sh --pulisci             a fine assessment rimuove gli strumenti
-#                                               installati dallo script
-#    sudo bash AO-LRAT.sh --output /cartella    salva i risultati altrove
-#    sudo bash AO-LRAT.sh --etichetta NOME      usa NOME al posto del nome host
-#    sudo bash AO-LRAT.sh --anonimo             report senza nome host, IP e utente
+#  Avvio:  bash AO-LRAT.sh   (oppure  ao-lrat  se installato con install.sh)
+#    La prima volta fa poche domande (configurazione guidata) e le salva in
+#    ao-lrat.conf; dalle volte successive parte da solo: in locale si rilancia
+#    con sudo, in modalita' remota entra nel server via SSH.
 #
-#  Uso da fuori la macchina (Linux/macOS/WSL, nessun root locale):
-#    bash AO-LRAT.sh --remoto <utente>@<server> [-p porta] [altre opzioni]
-#    bash AO-LRAT.sh --remoto                   usa i dati di ao-lrat.conf
-#        copia lo script sul server via SSH, lo esegue con sudo e riporta
-#        i risultati sul PC (default ./risultati/)
-#
-#  Prima esecuzione: configurazione guidata (poche domande), salvata in ao-lrat.conf
-#  accanto allo script; dalle volte successive basta  bash AO-LRAT.sh  e lo script
-#  parte da solo (in locale con sudo, oppure sul server remoto via SSH).
-#    bash AO-LRAT.sh --configura                rifa' la configurazione guidata
-#    bash AO-LRAT.sh --locale                   forza l'assessment su questa macchina
-#    bash AO-LRAT.sh --config FILE              usa un altro file di configurazione
-#    bash AO-LRAT.sh --non-interattivo          nessuna domanda (per automazioni)
-#  Le opzioni da riga di comando prevalgono sul file.
+#  Opzioni principali:
+#    --rapido / --completo     profilo della scansione (default: rapido)
+#    --no-clamav               salta ClamAV
+#    --remoto <utente>@<server> [-p porta]   assessment di un altro computer via SSH
+#    --locale                  assessment di questo computer
+#    --configura               rifa' la configurazione guidata
+#    --condividi / --no-condividi  offre/non offre il download del report dal browser
+#    --etichetta NOME          nome della macchina in cartelle, file e report
+#    --anonimo                 report senza nome host, IP e utente
+#    --output /cartella        cartella dei risultati sul computer analizzato
+#    --pulisci                 a fine assessment rimuove gli strumenti installati
+#    --solo-installazione      installa gli strumenti e si ferma
+#    --reinstalla              ripete l'installazione
+#    --aggiorna                scarica l'ultima versione di AO-LRAT da GitHub
+#    --disinstalla             rimuove il comando ao-lrat installato da install.sh
+#    --config FILE             usa un altro file di configurazione
+#    --non-interattivo         nessuna domanda (automazioni; usato sul server remoto)
+#    --versione, --help
 #
 #  Distribuzioni: Debian/Ubuntu (apt), RHEL/Rocky/Alma/CentOS/Fedora (dnf/yum),
 #                 openSUSE/SLES (zypper), Arch (pacman), Alpine (apk, parziale)
-#  Risultati: <output>/AO-LRAT-<etichetta o host>-<data>/  (report .docx, .md, rischi.csv)
+#  Risultati: <output>/AO-LRAT-<nome>-<data>/  (report .html, .docx, rischi.csv)
 #  Log:       /var/log/ao-lrat.log
 # =============================================================================
 
 set -uo pipefail
-VERSIONE_SCRIPT="2.0"
+VERSIONE_SCRIPT="2.1"
+REPO_URL="https://github.com/Leviathan1987/AO-LRAT"
+INIZIO=$(date +%s)
 
 G='\033[0;32m'; Y='\033[1;33m'; R='\033[0;31m'; B='\033[1;34m'; N='\033[0m'
 step() { echo -e "\n${B}==> $*${N}"; }
@@ -47,19 +47,26 @@ ok()   { echo -e "${G}  [OK]${N} $*"; }
 warn() { echo -e "${Y}  [!]${N}  $*"; }
 fail() { echo -e "${R}  [ERRORE]${N} $*"; }
 
+if (( BASH_VERSINFO[0] < 4 )); then echo "Serve bash 4 o superiore (trovata ${BASH_VERSION})."; exit 1; fi
+
 # =============================================================================
 #  OPZIONI (riga di comando) E CONFIGURAZIONE (ao-lrat.conf)
 # =============================================================================
 ARGS_ORIGINALI=("$@")
 CLI_CLAMAV=""; SOLO_INST=0; REINST=0; CLI_PULISCI=""; CLI_OUT=""; REMOTO=""; CLI_PORTA=""
 CLI_ETICHETTA=""; CLI_ANONIMO=""; CONF=""; CLI_LOCALE=0; CONFIGURA=0; NONINT=0
+CLI_PROFILO=""; CLI_CONDIVIDI=""; AZIONE=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
+        --rapido)             CLI_PROFILO=rapido ;;
+        --completo)           CLI_PROFILO=completo ;;
         --no-clamav)          CLI_CLAMAV=0 ;;
         --solo-installazione) SOLO_INST=1 ;;
         --reinstalla)         REINST=1 ;;
         --pulisci)            CLI_PULISCI=1 ;;
         --anonimo)            CLI_ANONIMO=1 ;;
+        --condividi)          CLI_CONDIVIDI=si ;;
+        --no-condividi)       CLI_CONDIVIDI=no ;;
         --etichetta)          CLI_ETICHETTA="${2:-}"; shift ;;
         --output)             CLI_OUT="${2:-}"; shift ;;
         --config)             CONF="${2:-}"; shift ;;
@@ -68,18 +75,46 @@ while [[ $# -gt 0 ]]; do
         --non-interattivo)    NONINT=1 ;;
         --remoto)             if [[ -n "${2:-}" && "${2}" != -* ]]; then REMOTO="$2"; shift; else REMOTO="DA_CONFIG"; fi ;;
         -p|--porta)           CLI_PORTA="${2:-}"; shift ;;
+        --aggiorna)           AZIONE=aggiorna ;;
+        --disinstalla)        AZIONE=disinstalla ;;
+        --versione|--version) echo "AO-LRAT $VERSIONE_SCRIPT"; exit 0 ;;
         -h|--help)            sed -n '3,/^# ====/p' "${BASH_SOURCE[0]}" 2>/dev/null | sed '$d'; exit 0 ;;
         *) echo "Opzione sconosciuta: $1  (usa --help)"; exit 1 ;;
     esac
     shift
 done
-SELF="${BASH_SOURCE[0]}"
+# percorso reale dello script (anche se lanciato dal collegamento ~/.local/bin/ao-lrat)
+SELF="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")"
+DIR_SCRIPT="$(cd "$(dirname "$SELF")" 2>/dev/null && pwd)"
 si() { [[ "${1,,}" =~ ^(1|si|sì|s|yes|y|true)$ ]]; }
 
-# --- Lettura sicura di ao-lrat.conf: solo righe CHIAVE=valore con chiavi note (nessun codice eseguito)
-CHIAVI="MODALITA SERVER_UTENTE SERVER_INDIRIZZO SERVER_PORTA CARTELLA_OUTPUT_SERVER CARTELLA_RISULTATI_PC ETICHETTA ANONIMO NO_CLAMAV PULISCI"
+# --- aggiornamento e disinstallazione del comando installato con install.sh
+if [[ "$AZIONE" == aggiorna ]]; then
+    step "Aggiornamento di AO-LRAT in $DIR_SCRIPT"
+    if [[ -d "$DIR_SCRIPT/.git" ]] && command -v git >/dev/null; then
+        git -C "$DIR_SCRIPT" pull --ff-only && ok "Aggiornato: $(bash "$SELF" --versione)"
+    elif command -v curl >/dev/null; then
+        T=$(mktemp -d) && curl -fsSL "$REPO_URL/archive/refs/heads/main.tar.gz" | tar xz -C "$T" --strip-components=1 \
+            && cp -R "$T"/. "$DIR_SCRIPT"/ && rm -rf "$T" && ok "Aggiornato: $(bash "$SELF" --versione)"
+    else fail "Servono git o curl per aggiornare."; exit 1; fi
+    exit 0
+fi
+if [[ "$AZIONE" == disinstalla ]]; then
+    LINK="$HOME/.local/bin/ao-lrat"
+    [[ -L "$LINK" ]] && rm -f "$LINK" && ok "Rimosso il comando $LINK"
+    if [[ "$DIR_SCRIPT" == "$HOME/.local/share/ao-lrat" ]]; then
+        read -r -p "  Cancellare anche $DIR_SCRIPT (configurazione compresa)? [s/N]: " r </dev/tty
+        si "$r" && rm -rf "$DIR_SCRIPT" && ok "Rimossa $DIR_SCRIPT"
+    fi
+    echo "  Gli strumenti di sicurezza installati restano: per toglierli usare 'sudo bash AO-LRAT.sh --pulisci'"
+    echo "  oppure rimuoverli con il gestore pacchetti. I risultati degli assessment non vengono toccati."
+    exit 0
+fi
+
+# --- lettura sicura di ao-lrat.conf: solo righe CHIAVE=valore con chiavi note (nessun codice eseguito)
+CHIAVI="MODALITA SERVER_UTENTE SERVER_INDIRIZZO SERVER_PORTA CARTELLA_OUTPUT_SERVER CARTELLA_RISULTATI_PC ETICHETTA ANONIMO NO_CLAMAV PULISCI PROFILO CONDIVIDI"
 for k in $CHIAVI; do printf -v "CFG_$k" '%s' ""; done
-[[ -z "$CONF" ]] && CONF="$(cd "$(dirname "$SELF")" 2>/dev/null && pwd)/ao-lrat.conf"
+[[ -z "$CONF" ]] && CONF="$DIR_SCRIPT/ao-lrat.conf"
 carica_conf() {
     [[ -f "$CONF" ]] || return 1
     local riga k v
@@ -92,55 +127,73 @@ carica_conf() {
         fi
     done < "$CONF"
 }
-if [[ $NONINT -eq 0 ]]; then     # in esecuzione remota il server non usa file locali: riceve le opzioni
+if [[ $NONINT -eq 0 ]]; then     # sul server remoto non si leggono file locali: arrivano le opzioni
     if ! carica_conf && [[ "$CONF" != */ao-lrat.conf ]]; then echo "File di configurazione non trovato: $CONF"; exit 1; fi
 fi
 
-# --- Configurazione guidata: alla prima esecuzione (o con --configura) chiede i dati principali,
+# --- configurazione guidata: alla prima esecuzione (o con --configura) chiede i dati principali,
 #     li salva in ao-lrat.conf e prosegue. Dalle volte successive lo script parte senza domande.
 chiedi() {   # chiedi VARIABILE "domanda" "default"
-    local r; read -r -p "  $2${3:+ [$3]}: " r </dev/tty; printf -v "$1" '%s' "${r:-$3}"
+    local _risp; read -r -p "  $2${3:+ [$3]}: " _risp </dev/tty; printf -v "$1" '%s' "${_risp:-$3}"
 }
 chiedi_sn() {   # chiedi_sn VARIABILE "domanda" default(si|no)
-    local r d=$3 suggerimento="s/N"; [[ $d == si ]] && suggerimento="S/n"
-    read -r -p "  $2 [$suggerimento]: " r </dev/tty; r="${r:-$d}"
-    if si "$r"; then printf -v "$1" si; else printf -v "$1" no; fi
+    local _risp _def=$3 _sugg="s/N"; [[ $_def == si ]] && _sugg="S/n"
+    read -r -p "  $2 [$_sugg]: " _risp </dev/tty; _risp="${_risp:-$_def}"
+    if si "$_risp"; then printf -v "$1" si; else printf -v "$1" no; fi
 }
 configurazione_guidata() {
     echo
     echo "=================================================================="
-    echo "  AO-LRAT - configurazione guidata"
+    echo "  AO-LRAT - configurazione guidata (si fa una volta sola)"
     echo "  Le risposte vengono salvate in: $CONF"
-    echo "  (Invio = valore tra parentesi; si rifà con: bash AO-LRAT.sh --configura)"
+    echo "  Invio = valore tra parentesi quadre. Per rifarla: --configura"
     echo "=================================================================="
-    local m="${CFG_MODALITA:-}" d=1
-    [[ $m == remoto ]] && d=2
+    local m="" d=1 consigliate
+    [[ "${CFG_MODALITA:-}" == remoto ]] && d=2
     echo "  Quale computer vuoi analizzare?"
     echo "    1) QUESTO computer ($(hostname)), quello su cui stai scrivendo"
     echo "       -> scegli 1 se hai lanciato lo script dentro il server/la VM da analizzare"
     echo "    2) un ALTRO computer, raggiunto via SSH da qui"
     echo "       -> scegli 2 se lo hai lanciato dal tuo PC per analizzare un server a distanza"
-    chiedi m "Scrivi 1 o 2 e premi Invio (solo Invio = 1)" "$d"
+    chiedi m "Scrivi 1 o 2 e premi Invio (solo Invio = $d)" "$d"
     [[ $m == 1 || $m == 2 ]] || { echo "  Risposta non valida: scrivi 1 o 2."; exit 1; }
     if [[ $m == 2 ]]; then
         CFG_MODALITA="remoto"
         chiedi CFG_SERVER_UTENTE    "Utente SSH sul server (con sudo)" "$CFG_SERVER_UTENTE"
         chiedi CFG_SERVER_INDIRIZZO "Indirizzo IP o nome del server"    "$CFG_SERVER_INDIRIZZO"
         chiedi CFG_SERVER_PORTA     "Porta SSH"                         "${CFG_SERVER_PORTA:-22}"
-        chiedi CFG_CARTELLA_RISULTATI_PC "Cartella su questo PC per i risultati" "${CFG_CARTELLA_RISULTATI_PC:-./risultati}"
+        if [[ -z "$CFG_SERVER_UTENTE" || -z "$CFG_SERVER_INDIRIZZO" ]]; then
+            echo "  Utente e indirizzo del server sono obbligatori: configurazione non salvata."; exit 1
+        fi
     else
         CFG_MODALITA="locale"
-        chiedi CFG_CARTELLA_OUTPUT_SERVER "Cartella per i risultati (Invio = home dell'utente)" "$CFG_CARTELLA_OUTPUT_SERVER"
     fi
-    chiedi    CFG_ETICHETTA "Nome della macchina nel report (Invio = nome host)" "$CFG_ETICHETTA"
-    chiedi_sn CFG_ANONIMO   "Report anonimo (senza nome host, IP e utente)?"     "${CFG_ANONIMO:-no}"
-    chiedi_sn CFG_NO_CLAMAV "Saltare ClamAV (la scansione piu' lenta)?"          "${CFG_NO_CLAMAV:-no}"
-    chiedi_sn CFG_PULISCI   "Rimuovere gli strumenti installati a fine assessment?" "${CFG_PULISCI:-no}"
-    if [[ $CFG_MODALITA == remoto && ( -z "$CFG_SERVER_UTENTE" || -z "$CFG_SERVER_INDIRIZZO" ) ]]; then
-        echo "  Utente e indirizzo del server sono obbligatori: configurazione non salvata."; exit 1
+    echo
+    echo "  Impostazioni consigliate: profilo rapido (5-15 min), ClamAV sulle cartelle a rischio,"
+    echo "  report con il nome della macchina, strumenti mantenuti, download del report dal browser."
+    chiedi_sn consigliate "Usare le impostazioni consigliate?" si
+    if [[ $consigliate == si ]]; then
+        CFG_PROFILO="${CFG_PROFILO:-rapido}"; CFG_ANONIMO="${CFG_ANONIMO:-no}"; CFG_NO_CLAMAV="${CFG_NO_CLAMAV:-no}"
+        CFG_PULISCI="${CFG_PULISCI:-no}"; CFG_CONDIVIDI="${CFG_CONDIVIDI:-chiedi}"
+    else
+        local p; chiedi p "Profilo: 1) rapido (5-15 min)  2) completo (20-45 min)" "1"
+        [[ $p == 2 ]] && CFG_PROFILO="completo" || CFG_PROFILO="rapido"
+        if [[ $CFG_MODALITA == remoto ]]; then
+            chiedi CFG_CARTELLA_RISULTATI_PC "Cartella su questo PC per i risultati (Invio = predefinita)" "$CFG_CARTELLA_RISULTATI_PC"
+        else
+            chiedi CFG_CARTELLA_OUTPUT_SERVER "Cartella per i risultati (Invio = home dell'utente)" "$CFG_CARTELLA_OUTPUT_SERVER"
+        fi
+        chiedi    CFG_ETICHETTA "Nome della macchina nel report (Invio = nome host)" "$CFG_ETICHETTA"
+        chiedi_sn CFG_ANONIMO   "Report anonimo (senza nome host, IP e utente)?"     "${CFG_ANONIMO:-no}"
+        chiedi_sn CFG_NO_CLAMAV "Saltare del tutto ClamAV?"                           "${CFG_NO_CLAMAV:-no}"
+        chiedi_sn CFG_PULISCI   "Rimuovere gli strumenti installati a fine assessment?" "${CFG_PULISCI:-no}"
+        if [[ $CFG_MODALITA == locale ]]; then
+            local c; chiedi_sn c "A fine analisi offrire il download del report dal browser?" si
+            [[ $c == si ]] && CFG_CONDIVIDI="chiedi" || CFG_CONDIVIDI="no"
+        fi
     fi
-    umask 077
-    if ! cat > "$CONF" <<EOF
+    ( umask 077
+      cat > "$CONF" <<EOF
 # ao-lrat.conf - creato dalla configurazione guidata il $(date '+%d/%m/%Y %H:%M')
 # Modificabile a mano (vedi ao-lrat.conf.example) o rifacendo: bash AO-LRAT.sh --configura
 # Escluso da git: i dati inseriti qui non finiscono nel repository.
@@ -148,16 +201,18 @@ MODALITA=$CFG_MODALITA
 SERVER_UTENTE=$CFG_SERVER_UTENTE
 SERVER_INDIRIZZO=$CFG_SERVER_INDIRIZZO
 SERVER_PORTA=$CFG_SERVER_PORTA
+PROFILO=$CFG_PROFILO
 CARTELLA_OUTPUT_SERVER=$CFG_CARTELLA_OUTPUT_SERVER
 CARTELLA_RISULTATI_PC=$CFG_CARTELLA_RISULTATI_PC
 ETICHETTA=$CFG_ETICHETTA
 ANONIMO=$CFG_ANONIMO
 NO_CLAMAV=$CFG_NO_CLAMAV
 PULISCI=$CFG_PULISCI
+CONDIVIDI=$CFG_CONDIVIDI
 EOF
-    then echo "  Impossibile scrivere $CONF (permessi?)"; exit 1; fi
+    ) || { echo "  Impossibile scrivere $CONF (permessi?)"; exit 1; }
     [[ -n "${SUDO_USER:-}" ]] && chown "$SUDO_USER" "$CONF" 2>/dev/null
-    echo -e "\n  ${G}Configurazione salvata.${N} Le prossime volte basta: bash AO-LRAT.sh"
+    echo -e "\n  ${G}Configurazione salvata.${N} Le prossime volte basta lanciare lo script, senza domande."
 }
 INTERATTIVO=0; [[ $NONINT -eq 0 && -t 0 && -t 1 && -r /dev/tty ]] && INTERATTIVO=1
 if [[ $CONFIGURA -eq 1 ]] || { [[ $INTERATTIVO -eq 1 && ! -f "$CONF" && -z "$REMOTO" && $CLI_LOCALE -eq 0 && $SOLO_INST -eq 0 ]]; }; then
@@ -169,33 +224,38 @@ fi
 DO_CLAMAV=1;  { [[ "$CLI_CLAMAV" == 0 ]] || si "$CFG_NO_CLAMAV"; } && DO_CLAMAV=0
 PULISCI=0;    { [[ "$CLI_PULISCI" == 1 ]] || si "$CFG_PULISCI"; } && PULISCI=1
 ANONIMO=0;    { [[ "$CLI_ANONIMO" == 1 ]] || si "$CFG_ANONIMO"; } && ANONIMO=1
+PROFILO="${CLI_PROFILO:-${CFG_PROFILO:-rapido}}"; [[ $PROFILO == completo ]] || PROFILO=rapido
+CONDIVIDI="${CLI_CONDIVIDI:-${CFG_CONDIVIDI:-chiedi}}"
 ETICHETTA="${CLI_ETICHETTA:-$CFG_ETICHETTA}"
 ETICHETTA="${ETICHETTA//[^A-Za-z0-9._-]/-}"                 # solo caratteri sicuri per nomi di file
 PORTA="${CLI_PORTA:-${CFG_SERVER_PORTA:-22}}"
 OUT_BASE="${CLI_OUT:-$CFG_CARTELLA_OUTPUT_SERVER}"
-# modalita': --remoto / --locale da riga di comando, altrimenti quella salvata in ao-lrat.conf
 [[ -z "$REMOTO" && $CLI_LOCALE -eq 0 && "$CFG_MODALITA" == remoto ]] && REMOTO="DA_CONFIG"
 if [[ -f "$CONF" && $NONINT -eq 0 ]]; then
-    if [[ -n "$REMOTO" ]]; then echo -e "${B}AO-LRAT${N}: assessment remoto (configurazione: $CONF)"
-    else echo -e "${B}AO-LRAT${N}: assessment su questa macchina (configurazione: $CONF)"; fi
+    if [[ -n "$REMOTO" ]]; then echo -e "${B}AO-LRAT $VERSIONE_SCRIPT${N}: assessment REMOTO, profilo $PROFILO (configurazione: $CONF)"
+    else echo -e "${B}AO-LRAT $VERSIONE_SCRIPT${N}: assessment di QUESTO computer, profilo $PROFILO (configurazione: $CONF)"; fi
 fi
 
 # =============================================================================
 #  MODALITA' REMOTA: si esegue sul PC dell'operatore, entra nel server via SSH
 # =============================================================================
+sha256_di() {   # hash SHA-256 di un file, con lo strumento disponibile (Linux, macOS)
+    if command -v sha256sum >/dev/null; then sha256sum "$1" | awk '{print $1}'
+    elif command -v shasum >/dev/null; then shasum -a 256 "$1" | awk '{print $1}'
+    else openssl dgst -sha256 "$1" | awk '{print $NF}'; fi
+}
 if [[ -n "$REMOTO" ]]; then
     if [[ "$REMOTO" == DA_CONFIG ]]; then
         if [[ -z "$CFG_SERVER_UTENTE" || -z "$CFG_SERVER_INDIRIZZO" ]]; then
-            fail "Indicare il server: --remoto <utente>@<server>, oppure compilare SERVER_UTENTE e SERVER_INDIRIZZO in ao-lrat.conf"
+            fail "Indicare il server: --remoto <utente>@<server>, oppure rifare la configurazione con --configura"
             exit 1
         fi
         REMOTO="${CFG_SERVER_UTENTE}@${CFG_SERVER_INDIRIZZO}"
     fi
     [[ "$REMOTO" == *@* ]] || { fail "Formato: --remoto <utente>@<server>"; exit 1; }
     for c in ssh scp; do command -v $c >/dev/null || { fail "Serve '$c' sul PC locale."; exit 1; }; done
-    [[ -f "$SELF" ]] || { fail "In modalita' remota lancia lo script da file (bash AO-LRAT.sh --remoto ...)."; exit 1; }
     # opzioni da trasmettere allo script sul server (il file di configurazione resta sul PC)
-    OPZ=()
+    OPZ=(--non-interattivo --locale "--$PROFILO")
     [[ $DO_CLAMAV -eq 0 ]] && OPZ+=(--no-clamav)
     [[ $PULISCI -eq 1 ]]   && OPZ+=(--pulisci)
     [[ $ANONIMO -eq 1 ]]   && OPZ+=(--anonimo)
@@ -203,38 +263,61 @@ if [[ -n "$REMOTO" ]]; then
     [[ $REINST -eq 1 ]]    && OPZ+=(--reinstalla)
     [[ -n "$ETICHETTA" ]]  && OPZ+=(--etichetta "$ETICHETTA")
     if [[ -n "$OUT_BASE" ]]; then DEST_SRV=$(printf '%q' "$OUT_BASE"); else DEST_SRV='$HOME/AO-LRAT-risultati'; fi
-    LOCALE="${CFG_CARTELLA_RISULTATI_PC:-./risultati}"
-    [[ "$LOCALE" == ./* && -f "$CONF" ]] && LOCALE="$(dirname "$CONF")/${LOCALE#./}"   # relativa alla cartella dello script
+    LOCALE="$CFG_CARTELLA_RISULTATI_PC"
+    if [[ -z "$LOCALE" ]]; then
+        if [[ -d "$DIR_SCRIPT/.git" ]]; then LOCALE="$DIR_SCRIPT/risultati"; else LOCALE="$HOME/AO-LRAT-risultati"; fi
+    fi
+    HASH=$(sha256_di "$SELF")
     # una sola connessione SSH riutilizzata: la password viene chiesta una volta
     CTRL="/tmp/ao-lrat-ssh-$$"
     SSHO=(-p "$PORTA" -o ControlMaster=auto -o ControlPath="$CTRL" -o ControlPersist=120)
     SCPO=(-P "$PORTA" -o ControlMaster=auto -o ControlPath="$CTRL" -o ControlPersist=120)
-    step "Connessione al server (porta $PORTA)"
-    ssh "${SSHO[@]}" "$REMOTO" true || { fail "Connessione SSH non riuscita."; exit 1; }
+    chiudi_ssh() { ssh "${SSHO[@]}" -O exit "$REMOTO" 2>/dev/null; }
+    step "[1/4] Connessione al server (porta $PORTA)"
+    ssh "${SSHO[@]}" "$REMOTO" true || { fail "Connessione SSH non riuscita (server acceso? SSH attivo? utente e indirizzo giusti?)."; exit 1; }
     ok "Connesso"
-    step "Copia dello script sul server"
-    scp -q "${SCPO[@]}" "$SELF" "$REMOTO:/tmp/AO-LRAT.sh" || { fail "Copia non riuscita."; exit 1; }
-    ok "Copiato in /tmp/AO-LRAT.sh"
-    step "Esecuzione sul server (sudo chiedera' la password dell'utente remoto)"
-    OPZ_TXT=""; [[ ${#OPZ[@]} -gt 0 ]] && OPZ_TXT=$(printf '%q ' "${OPZ[@]}")   # niente argomenti vuoti
-    ssh -t "${SSHO[@]}" "$REMOTO" "sudo bash /tmp/AO-LRAT.sh --non-interattivo --locale ${OPZ_TXT}--output $DEST_SRV"
-    DIR_REMOTO=$(ssh "${SSHO[@]}" "$REMOTO" "ls -td $DEST_SRV/AO-LRAT-* 2>/dev/null | head -1")
-    if [[ -z "$DIR_REMOTO" ]]; then
-        warn "Nessuna cartella di risultati trovata sul server."
-        ssh "${SSHO[@]}" -O exit "$REMOTO" 2>/dev/null; exit 1
+    step "[2/4] Copia dello script e verifica di integrita' (SHA-256)"
+    scp -q "${SCPO[@]}" "$SELF" "$REMOTO:/tmp/AO-LRAT.sh" || { fail "Copia non riuscita."; chiudi_ssh; exit 1; }
+    echo "  SHA-256 sul PC:     $HASH"
+    HASH_SRV=$(ssh "${SSHO[@]}" "$REMOTO" "sha256sum /tmp/AO-LRAT.sh 2>/dev/null | cut -d' ' -f1")
+    echo "  SHA-256 sul server: ${HASH_SRV:-non calcolabile}"
+    if [[ "${HASH_SRV,,}" != "${HASH,,}" ]]; then
+        fail "Lo script sul server non coincide con quello del PC: esecuzione annullata."
+        ssh "${SSHO[@]}" "$REMOTO" "rm -f /tmp/AO-LRAT.sh"; chiudi_ssh; exit 1
     fi
-    step "Recupero dei risultati"
-    mkdir -p "$LOCALE"
-    scp -rq "${SCPO[@]}" "$REMOTO:$DIR_REMOTO" "$LOCALE/" && ok "Risultati in: $(cd "$LOCALE" && pwd)/$(basename "$DIR_REMOTO")"
-    ssh "${SSHO[@]}" -O exit "$REMOTO" 2>/dev/null
-    ls -1 "$LOCALE/$(basename "$DIR_REMOTO")" 2>/dev/null
+    ok "Integrita' verificata"
+    step "[3/4] Assessment sul server (sudo chiedera' la password dell'utente remoto)"
+    # l'hash viene ricontrollato sul server subito prima dell'esecuzione con sudo
+    ssh -t "${SSHO[@]}" "$REMOTO" "cd /tmp && echo '$HASH  AO-LRAT.sh' | sha256sum -c --status - && sudo bash /tmp/AO-LRAT.sh $(printf '%q ' "${OPZ[@]}")--output $DEST_SRV"
+    DIR_REMOTO=$(ssh "${SSHO[@]}" "$REMOTO" "ls -td $DEST_SRV/AO-LRAT-* 2>/dev/null | head -1")
+    step "[4/4] Recupero dei risultati e pulizia del server"
+    if [[ -n "$DIR_REMOTO" ]]; then
+        mkdir -p "$LOCALE" && chmod 700 "$LOCALE" 2>/dev/null
+        scp -rq "${SCPO[@]}" "$REMOTO:$DIR_REMOTO" "$LOCALE/" && ok "Risultati in: $(cd "$LOCALE" && pwd)/$(basename "$DIR_REMOTO")"
+    else
+        warn "Nessuna cartella di risultati trovata sul server."
+    fi
+    ssh "${SSHO[@]}" "$REMOTO" "rm -f /tmp/AO-LRAT.sh" && ok "Rimosso /tmp/AO-LRAT.sh dal server"
+    chiudi_ssh
+    echo
+    echo "  Nota di sicurezza: se il server SSH e' stato attivato solo per questo assessment,"
+    echo "  sul server va disattivato:  sudo systemctl disable --now ssh   (RHEL/SUSE/Arch: sshd)"
+    if [[ -n "$DIR_REMOTO" ]]; then
+        H="$LOCALE/$(basename "$DIR_REMOTO")/report.html"
+        if [[ -f "$H" ]]; then
+            echo -e "\n  Apri il report:  ${G}$H${N}"
+            if [[ "$(uname)" == Darwin ]]; then open "$H" 2>/dev/null
+            elif command -v xdg-open >/dev/null && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then xdg-open "$H" >/dev/null 2>&1 &
+            fi
+        fi
+    fi
     exit 0
 fi
 
 # =============================================================================
-#  MODALITA' LOCALE: controlli iniziali e rilevamento della distribuzione
+#  MODALITA' LOCALE: privilegi, rilevamento della distribuzione, log
 # =============================================================================
-if [[ $EUID -ne 0 ]]; then
+if [[ $EUID -ne 0 && -z "${AO_LRAT_TEST_DIR:-}" ]]; then     # AO_LRAT_TEST_*: solo per i test (cartella test/)
     if command -v sudo >/dev/null && [[ $INTERATTIVO -eq 1 ]]; then
         echo "Servono i privilegi di amministratore: rilancio con sudo (verra' chiesta la password)."
         ARGS_SUDO=(); for x in "${ARGS_ORIGINALI[@]}"; do [[ $x == --configura ]] || ARGS_SUDO+=("$x"); done
@@ -244,7 +327,7 @@ if [[ $EUID -ne 0 ]]; then
     exit 1
 fi
 
-OSREL="${AUDIT_TEST_OSREL:-/etc/os-release}"     # AUDIT_TEST_OSREL: solo per i test
+OSREL="${AUDIT_TEST_OSREL:-/etc/os-release}"     # AUDIT_TEST_OSREL: solo per i test (cartella test/)
 [[ -r "$OSREL" ]] || { fail "$OSREL non trovato: distribuzione non riconoscibile."; exit 1; }
 # shellcheck disable=SC1090
 . "$OSREL"
@@ -260,13 +343,15 @@ case " ${ID} ${ID_LIKE:-} " in
 esac
 [[ $PM == dnf ]] && ! command -v dnf >/dev/null && command -v yum >/dev/null && PM=yum
 
-AUDIT_DIR=/opt/ao-lrat
-[[ -d /opt/audit && ! -d "$AUDIT_DIR" ]] && mv /opt/audit "$AUDIT_DIR"   # migrazione dalla versione precedente
-mkdir -p "$AUDIT_DIR"
-LOG=/var/log/ao-lrat.log
+AUDIT_DIR="${AO_LRAT_TEST_DIR:-/opt/ao-lrat}"
+VARLOG="${AO_LRAT_TEST_VARLOG:-/var/log}"
+[[ -z "${AO_LRAT_TEST_DIR:-}" && -d /opt/audit && ! -d "$AUDIT_DIR" ]] && mv /opt/audit "$AUDIT_DIR"   # migrazione dalla 2.0
+mkdir -p "$AUDIT_DIR" && chmod 700 "$AUDIT_DIR"
+LOG="$VARLOG/ao-lrat.log"
+touch "$LOG" && chmod 600 "$LOG"
 exec > >(tee -a "$LOG") 2>&1
 echo "===== $(date '+%F %T') - AO-LRAT $VERSIONE_SCRIPT su $(hostname) ====="
-step "Sistema: ${PRETTY_NAME:-$ID}  |  famiglia: $FAM  |  gestore pacchetti: $PM"
+step "Sistema: ${PRETTY_NAME:-$ID}  |  famiglia: $FAM  |  gestore pacchetti: $PM  |  profilo: $PROFILO"
 
 # =============================================================================
 #  ASTRAZIONE DEL GESTORE PACCHETTI
@@ -328,8 +413,46 @@ pkg_nome() {
     esac
 }
 
+
 # =============================================================================
-#  FASE 1 - INSTALLAZIONE
+#  CONTROLLO PRELIMINARE: internet, spazio, memoria (spiegato in parole semplici)
+# =============================================================================
+lynis_cmd() {
+    if [[ -x "$AUDIT_DIR/lynis/lynis" ]]; then echo "$AUDIT_DIR/lynis/lynis"
+    elif command -v lynis >/dev/null; then command -v lynis; fi
+}
+MANCANTI=()
+[[ -z "$(lynis_cmd)" ]] && MANCANTI+=("lynis")
+for t in chkrootkit rkhunter clamscan oscap nmap python3 ss curl; do command -v $t >/dev/null || MANCANTI+=("$t"); done
+
+step "Controllo preliminare"
+PROBLEMA=0
+if curl -fsI --max-time 10 https://github.com >/dev/null 2>&1 || wget -q --spider --timeout=10 https://github.com 2>/dev/null; then
+    ok "Internet: raggiungibile"; INTERNET=1
+else
+    INTERNET=0
+    if [[ ${#MANCANTI[@]} -gt 0 ]]; then
+        fail "Internet non raggiungibile e mancano strumenti (${MANCANTI[*]}): controlla la rete (in VirtualBox: scheda NAT) e riprova."
+        PROBLEMA=1
+    else
+        warn "Internet non raggiungibile: uso firme e definizioni gia' presenti (potrebbero essere vecchie)"
+    fi
+fi
+LIBERO_MB=$(df -Pm /var 2>/dev/null | awk 'NR==2{print $4}'); LIBERO_MB=${LIBERO_MB:-0}
+SERVE_MB=400; [[ $DO_CLAMAV -eq 1 && ! -d /var/lib/clamav ]] && SERVE_MB=1500
+if (( LIBERO_MB < SERVE_MB )); then
+    fail "Spazio libero insufficiente in /var: ${LIBERO_MB} MB (ne servono circa ${SERVE_MB}). Libera spazio o usa --no-clamav."
+    PROBLEMA=1
+else ok "Spazio libero: ${LIBERO_MB} MB"; fi
+RAM_MB=$(awk '/^MemTotal:/{printf "%d", $2/1024}' /proc/meminfo 2>/dev/null); RAM_MB=${RAM_MB:-0}
+if [[ $DO_CLAMAV -eq 1 ]] && (( RAM_MB > 0 && RAM_MB < 1800 )); then
+    warn "Memoria: ${RAM_MB} MB. ClamAV ne usa circa 1 GB e potrebbe rallentare molto: valuta --no-clamav"
+else ok "Memoria: ${RAM_MB} MB"; fi
+[[ $PROBLEMA -eq 1 ]] && { fail "Controllo preliminare non superato: assessment non avviato."; exit 1; }
+
+
+# =============================================================================
+#  FASE 1 - INSTALLAZIONE (solo se manca qualcosa)
 # =============================================================================
 installa() {
     local ERR=()
@@ -374,72 +497,99 @@ installa() {
         pkg_install lynis && ok "Lynis installato dal gestore pacchetti" || ERR+=("lynis")
     fi
 
-    step "1.5  Aggiornamento dei dati (firme e database)"
+    step "1.5  Baseline di rkhunter"
     if command -v rkhunter >/dev/null; then
         if [[ $FAM == debian && -f /etc/rkhunter.conf ]]; then
             # su Debian/Ubuntu WEB_CMD="/bin/false" impedisce "rkhunter --update"
             [[ -f /etc/rkhunter.conf.orig ]] || cp /etc/rkhunter.conf /etc/rkhunter.conf.orig
             sed -i -E 's|^#?UPDATE_MIRRORS=.*|UPDATE_MIRRORS=1|; s|^#?MIRRORS_MODE=.*|MIRRORS_MODE=0|; s|^WEB_CMD=.*|WEB_CMD=""|' /etc/rkhunter.conf
         fi
-        rkhunter --update --nocolors || warn "rkhunter --update ha dato avvisi (spesso normale)"
-        echo "  Creazione della baseline rkhunter: calcola l'hash dei file di sistema, puo' richiedere alcuni minuti senza output..."
+        echo "  Calcolo dell'impronta dei file di sistema: puo' richiedere alcuni minuti senza output..."
         rkhunter --propupd --nocolors && ok "Baseline rkhunter creata" || ERR+=("rkhunter baseline")
-    fi
-    if command -v freshclam >/dev/null; then
-        for s in clamav-freshclam freshclam clamav-freshclam.service; do systemctl stop "$s" 2>/dev/null; done
-        [[ -f /etc/freshclam.conf ]] && sed -i 's/^Example/#Example/' /etc/freshclam.conf
-        echo "  Download delle firme ClamAV (circa 300 MB): puo' richiedere alcuni minuti..."
-        freshclam && ok "Firme ClamAV aggiornate" || { warn "freshclam non riuscito"; ERR+=("freshclam"); }
     fi
 
     [[ ${#ERR[@]} -eq 0 ]] && ok "Installazione completata" || warn "Installazione con problemi in: ${ERR[*]}"
     return 0
 }
 
-lynis_cmd() {
-    if [[ -x "$AUDIT_DIR/lynis/lynis" ]]; then echo "$AUDIT_DIR/lynis/lynis"
-    elif command -v lynis >/dev/null; then command -v lynis; fi
+# --- dati degli strumenti (firme ClamAV, database rkhunter): scaricati solo se piu' vecchi di un giorno
+aggiorna_dati() {
+    [[ $INTERNET -eq 1 ]] || { warn "Senza internet: firme e database non aggiornati"; return 0; }
+    if command -v rkhunter >/dev/null; then
+        if [[ -n $(find "$AUDIT_DIR/.rkhunter-aggiornato" -mmin -1440 2>/dev/null) ]]; then
+            ok "Database rkhunter aggiornato da meno di un giorno: salto"
+        else
+            rkhunter --update --nocolors >/dev/null 2>&1; touch "$AUDIT_DIR/.rkhunter-aggiornato"
+            ok "Database rkhunter aggiornato"
+        fi
+    fi
+    if [[ $DO_CLAMAV -eq 1 ]] && command -v freshclam >/dev/null; then
+        if [[ -n $(find /var/lib/clamav -maxdepth 1 -name 'daily.c[lv]d' -mmin -1440 2>/dev/null) ]]; then
+            ok "Firme ClamAV aggiornate da meno di un giorno: salto il download"
+        else
+            local attivo="" s
+            for s in clamav-freshclam freshclam; do
+                systemctl is-active --quiet "$s" 2>/dev/null && attivo=$s && systemctl stop "$s"
+            done
+            [[ -f /etc/freshclam.conf ]] && sed -i 's/^Example/#Example/' /etc/freshclam.conf
+            echo "  Download delle firme ClamAV (prima volta circa 300 MB, poi solo gli aggiornamenti)..."
+            freshclam && ok "Firme ClamAV aggiornate" || warn "freshclam non riuscito: si usano le firme presenti"
+            [[ -n "$attivo" ]] && systemctl start "$attivo"
+        fi
+    fi
 }
-
-MANCANTI=()
-[[ -z "$(lynis_cmd)" ]] && MANCANTI+=("lynis")
-for t in chkrootkit rkhunter clamscan oscap nmap python3 ss curl; do command -v $t >/dev/null || MANCANTI+=("$t"); done
 
 PKG_PRIMA="$AUDIT_DIR/pacchetti-prima.txt"
 if [[ $REINST -eq 1 || ${#MANCANTI[@]} -gt 0 ]]; then
-    step "FASE 1 - Installazione strumenti"
+    step "Installazione degli strumenti mancanti"
     [[ ${#MANCANTI[@]} -gt 0 ]] && echo "  Mancano: ${MANCANTI[*]}"
     [[ -f "$PKG_PRIMA" ]] || pkg_lista > "$PKG_PRIMA"      # elenco pacchetti PRIMA dello script
     installa || { fail "Installazione interrotta."; exit 1; }
     comm -13 "$PKG_PRIMA" <(pkg_lista) > "$AUDIT_DIR/pacchetti-aggiunti.txt"
 else
-    step "FASE 1 - Strumenti gia' presenti: salto l'installazione (--reinstalla per forzarla)"
+    ok "Strumenti gia' presenti: installazione non necessaria (--reinstalla per forzarla)"
 fi
+step "Aggiornamento dei dati degli strumenti"
+aggiorna_dati
 [[ $SOLO_INST -eq 1 ]] && { echo -e "\n${G}Solo installazione richiesta: fatto.${N}"; exit 0; }
 
+
 # =============================================================================
-#  FASE 2 - RACCOLTA DATI DALLE FONTI
+#  FASE 2 - RACCOLTA DATI DALLE FONTI (con avanzamento)
 # =============================================================================
-UTENTE="${SUDO_USER:-root}"
-HOME_UTENTE=$(getent passwd "$UTENTE" 2>/dev/null | cut -d: -f6); HOME_UTENTE="${HOME_UTENTE:-/root}"
+UTENTE="${SUDO_USER:-$(id -un)}"
+HOME_UTENTE=$(getent passwd "$UTENTE" 2>/dev/null | cut -d: -f6); HOME_UTENTE="${HOME_UTENTE:-$HOME}"
 HOST=$(hostname); DATA=$(date +%Y-%m-%d_%H%M)
 NOME="${ETICHETTA:-$HOST}"; [[ $ANONIMO -eq 1 && -z "$ETICHETTA" ]] && NOME="macchina"
 [[ -z "$OUT_BASE" ]] && OUT_BASE="$HOME_UTENTE"
 mkdir -p "$OUT_BASE" || { fail "Cartella di output non utilizzabile: $OUT_BASE"; exit 1; }
-OUT="${OUT_BASE%/}/AO-LRAT-${NOME}-${DATA}"; RAW="$OUT/output-grezzi"; mkdir -p "$RAW"
+OUT="${OUT_BASE%/}/AO-LRAT-${NOME}-${DATA}"; RAW="$OUT/output-grezzi"
+mkdir -p "$RAW" && chmod 700 "$OUT"          # i risultati descrivono le debolezze: solo il proprietario
 declare -A STATO
 
-step "FASE 2 - Raccolta dati"
+FASE_N=0; FASE_TOT=8
+fase() {   # fase "titolo" "durata tipica"
+    FASE_N=$((FASE_N+1))
+    local t=$(( $(date +%s) - INIZIO ))
+    echo -e "\n${B}[$FASE_N/$FASE_TOT] $1${N}   (trascorsi $((t/60)) min $((t%60)) s; di solito: $2)"
+}
+if [[ $PROFILO == completo ]]; then
+    NMAP_PORTE=(-p-); NMAP_DUR="2-10 min"
+    CLAM_DIR=(/home /root /etc /tmp /var/tmp /dev/shm /opt /srv /usr/local); CLAM_DUR="10-30 min"
+else
+    NMAP_PORTE=(--top-ports 1000); NMAP_DUR="meno di 1 min"
+    CLAM_DIR=(/home /root /tmp /var/tmp /dev/shm); CLAM_DUR="1-5 min"
+fi
 
-step "2.1  Lynis (configurazione e hardening)"
+fase "Lynis: configurazione e hardening" "2-6 min"
 LYN=$(lynis_cmd)
 if [[ -n "$LYN" ]]; then
     ( cd "$(dirname "$LYN")" && "$LYN" audit system --quick --no-colors ) 2>&1 | tee "$RAW/lynis-schermo.txt"
-    cp /var/log/lynis.log /var/log/lynis-report.dat "$RAW/" 2>/dev/null
+    cp "$VARLOG/lynis.log" "$VARLOG/lynis-report.dat" "$RAW/" 2>/dev/null
     STATO[lynis]="eseguito"
 else STATO[lynis]="non disponibile"; warn "Lynis non disponibile"; fi
 
-step "2.2  Vulnerabilita' note: definizioni OVAL della distribuzione"
+fase "Vulnerabilita' note: definizioni OVAL della distribuzione" "1-3 min"
 OVAL_URL=""
 case "$ID" in
     ubuntu)    OVAL_URL="https://security-metadata.canonical.com/oval/com.ubuntu.${CODENAME}.usn.oval.xml.bz2" ;;
@@ -450,7 +600,6 @@ case "$ID" in
     opensuse-tumbleweed) OVAL_URL="https://security-data.suse.com/oval/opensuse.tumbleweed-patch.xml.gz" ;;
     sles|sled) OVAL_URL="https://security-data.suse.com/oval/suse.linux.enterprise.${VER_MAJ}-patch.xml.gz" ;;
 esac
-OVAL_XML=""
 if [[ -z "$OVAL_URL" ]]; then
     STATO[oval]="non disponibile per ${ID}"
     warn "Nessuna fonte OVAL ufficiale per ${PRETTY_NAME:-$ID}: si usano gli aggiornamenti in sospeso"
@@ -459,59 +608,54 @@ elif ! command -v oscap >/dev/null; then
 else
     mkdir -p "$AUDIT_DIR/oval"
     F="$AUDIT_DIR/oval/$(basename "$OVAL_URL")"; OVAL_XML="${F%.*}"
-    if [[ ! -s "$OVAL_XML" || -n $(find "$OVAL_XML" -mmin +1440 2>/dev/null) ]]; then
+    if [[ $INTERNET -eq 1 && ( ! -s "$OVAL_XML" || -n $(find "$OVAL_XML" -mmin +1440 2>/dev/null) ) ]]; then
         echo "  Download: $OVAL_URL"
         if curl -fSL --progress-bar "$OVAL_URL" -o "$F"; then
             case "$F" in *.bz2) bunzip2 -f "$F" ;; *.gz) gunzip -f "$F" ;; esac
-        elif [[ $ID == debian ]] && curl -fSL "${OVAL_URL%.bz2}" -o "$OVAL_XML"; then :
-        else OVAL_XML=""; fi
-    fi
+        elif [[ $ID == debian ]]; then curl -fSL "${OVAL_URL%.bz2}" -o "$OVAL_XML" || rm -f "$OVAL_XML"
+        fi
+    elif [[ -s "$OVAL_XML" ]]; then ok "Definizioni OVAL scaricate da meno di un giorno: salto il download"; fi
     if [[ -s "$OVAL_XML" ]]; then
+        echo "  Valutazione delle definizioni (mostrate solo quelle con esito 'true' = vulnerabile)..."
         oscap oval eval --report "$OUT/oval-report.html" --results "$RAW/oval-results.xml" "$OVAL_XML" \
             2>&1 | tee "$RAW/oval-schermo.txt" | grep -E 'true$' || true
         STATO[oval]="eseguito ($(basename "$OVAL_XML"))"
     else
-        STATO[oval]="download non riuscito"; warn "Definizioni OVAL non scaricate"
+        STATO[oval]="download non riuscito"; warn "Definizioni OVAL non disponibili"
     fi
 fi
 
-step "2.3  Aggiornamenti in sospeso (gestore pacchetti)"
-[[ $PM != pacman ]] && pkg_update >/dev/null 2>&1      # indici aggiornati (pacman: si usa checkupdates)
+fase "Aggiornamenti in sospeso (gestore pacchetti)" "meno di 1 min"
+[[ $PM != pacman && $INTERNET -eq 1 ]] && pkg_update >/dev/null 2>&1      # pacman: si usa checkupdates
 {
-    TOT=0; SEC=0
     case $PM in
         apt)
             L=$(apt-get -s -q dist-upgrade 2>/dev/null | grep '^Inst' || true)
-            TOT=$(grep -c . <<<"$L"); SEC=$(grep -ci 'security' <<<"$L")
-            echo "TOTALE=$TOT"; echo "SICUREZZA=$SEC"
-            grep -i 'security' <<<"$L" | awk '{print "PKG_SEC=" $2}'
-            grep -vi 'security' <<<"$L" | awk 'NF{print "PKG=" $2}' ;;
+            echo "TOTALE=$(grep -c . <<<"$L")"; echo "SICUREZZA=$(grep -ci 'security' <<<"$L")" ;;
         dnf|yum)
             S=$($PM -q updateinfo list --security 2>/dev/null | awk 'NF>=3{print $3}' | sort -u)
             A=$($PM -q check-update 2>/dev/null | awk 'NF==3 && $1 ~ /\./{print $1}' | sort -u)
-            echo "TOTALE=$(grep -c . <<<"$A")"; echo "SICUREZZA=$(grep -c . <<<"$S")"
-            sed 's/^/PKG_SEC=/' <<<"$S" | grep -v '=$'; sed 's/^/PKG=/' <<<"$A" | grep -v '=$' ;;
+            echo "TOTALE=$(grep -c . <<<"$A")"; echo "SICUREZZA=$(grep -c . <<<"$S")" ;;
         zypper)
-            S=$(zypper --non-interactive --quiet list-patches --category security 2>/dev/null | grep -c '| security')
-            A=$(zypper --non-interactive --quiet list-updates 2>/dev/null | grep -c '^v ')
-            echo "TOTALE=$A"; echo "SICUREZZA=$S" ;;
+            echo "TOTALE=$(zypper --non-interactive --quiet list-updates 2>/dev/null | grep -c '^v ')"
+            echo "SICUREZZA=$(zypper --non-interactive --quiet list-patches --category security 2>/dev/null | grep -c '| security')" ;;
         pacman)
             A=$( (command -v checkupdates >/dev/null && checkupdates) 2>/dev/null || pacman -Qu 2>/dev/null)
-            echo "TOTALE=$(grep -c . <<<"$A")"; echo "SICUREZZA=n/d"; awk 'NF{print "PKG=" $1}' <<<"$A" ;;
-        apk)
-            A=$(apk version -l '<' 2>/dev/null | tail -n +2)
             echo "TOTALE=$(grep -c . <<<"$A")"; echo "SICUREZZA=n/d" ;;
+        apk)
+            echo "TOTALE=$(apk version -l '<' 2>/dev/null | tail -n +2 | grep -c .)"; echo "SICUREZZA=n/d" ;;
     esac
 } > "$RAW/aggiornamenti.txt" 2>/dev/null
-cat "$RAW/aggiornamenti.txt" | grep -E '^(TOTALE|SICUREZZA)='
+grep -E '^(TOTALE|SICUREZZA)=' "$RAW/aggiornamenti.txt"
 STATO[aggiornamenti]="eseguito ($PM)"
 
-step "2.4  Esposizione di rete: porte in ascolto (ss) e servizi (Nmap)"
+fase "Esposizione di rete: porte in ascolto (ss), servizi (Nmap), firewall, SSH" "$NMAP_DUR"
 if command -v ss >/dev/null; then
     ss -tulpn 2>/dev/null | tail -n +2 | tee "$RAW/ss-ascolto.txt"; STATO[ss]="eseguito"
 else STATO[ss]="non disponibile"; fi
 if command -v nmap >/dev/null; then
-    nmap -sV -p- --open -oN "$RAW/nmap-localhost.txt" localhost 2>&1; STATO[nmap]="eseguito"
+    nmap -sV "${NMAP_PORTE[@]}" --open -oN "$RAW/nmap-localhost.txt" localhost 2>&1
+    STATO[nmap]="eseguito (${NMAP_PORTE[*]})"
 else STATO[nmap]="non disponibile"; warn "Nmap non disponibile"; fi
 {
     FW="assente"
@@ -523,29 +667,46 @@ else STATO[nmap]="non disponibile"; warn "Nmap non disponibile"; fi
     echo "FIREWALL=$FW"
 } > "$RAW/firewall.txt"
 cat "$RAW/firewall.txt"; STATO[firewall]="eseguito"
+# server SSH attivato/installato di recente? (data del collegamento systemd o del pacchetto)
+SSH_GIORNI=""
+for f in /etc/systemd/system/*.wants/ssh.service /etc/systemd/system/*.wants/sshd.service \
+         /etc/systemd/system/*.wants/ssh.socket /var/lib/dpkg/info/openssh-server.list; do
+    [[ -e "$f" || -L "$f" ]] || continue
+    g=$(( ( $(date +%s) - $(stat -c %Y "$f" 2>/dev/null || echo 0) ) / 86400 ))
+    [[ -z "$SSH_GIORNI" || $g -lt $SSH_GIORNI ]] && SSH_GIORNI=$g
+done
+if command -v rpm >/dev/null && rpm -q openssh-server >/dev/null 2>&1; then
+    g=$(( ( $(date +%s) - $(rpm -q --qf '%{INSTALLTIME}' openssh-server 2>/dev/null || echo 0) ) / 86400 ))
+    [[ -z "$SSH_GIORNI" || $g -lt $SSH_GIORNI ]] && SSH_GIORNI=$g
+fi
+SSH_ATTIVO=no
+systemctl is-active --quiet ssh 2>/dev/null || systemctl is-active --quiet sshd 2>/dev/null || \
+    systemctl is-active --quiet ssh.socket 2>/dev/null && SSH_ATTIVO=si
+{ echo "SSH_ATTIVO=$SSH_ATTIVO"; echo "SSH_GIORNI=${SSH_GIORNI:-n/d}"; } > "$RAW/ssh.txt"
+cat "$RAW/ssh.txt"
 
-step "2.5  Rootkit: chkrootkit"
+fase "Rootkit: chkrootkit" "1-3 min"
 if command -v chkrootkit >/dev/null; then chkrootkit 2>&1 | tee "$RAW/chkrootkit.txt"; STATO[chkrootkit]="eseguito"
 else STATO[chkrootkit]="non disponibile"; warn "chkrootkit non disponibile"; fi
 
-step "2.6  Rootkit e integrita': rkhunter"
+fase "Rootkit e integrita' dei file: rkhunter" "1-4 min"
 if command -v rkhunter >/dev/null; then
     rkhunter --check --sk --nocolors 2>&1 | tee "$RAW/rkhunter-schermo.txt"
-    cp /var/log/rkhunter.log "$RAW/" 2>/dev/null; STATO[rkhunter]="eseguito"
+    cp "$VARLOG/rkhunter.log" "$RAW/" 2>/dev/null; STATO[rkhunter]="eseguito"
 else STATO[rkhunter]="non disponibile"; warn "rkhunter non disponibile"; fi
 
-step "2.7  Malware: ClamAV"
+fase "Malware: ClamAV (${CLAM_DIR[*]})" "$CLAM_DUR"
 if [[ $DO_CLAMAV -eq 1 ]] && command -v clamscan >/dev/null; then
-    echo "  (puo' richiedere diversi minuti: viene mostrato ogni file analizzato)"
-    clamscan -r --log="$RAW/clamav.txt" /home /root /etc /tmp /var/tmp /opt /srv 2>&1
-    STATO[clamav]="eseguito"
+    DIRS=(); for d in "${CLAM_DIR[@]}"; do [[ -d $d ]] && DIRS+=("$d"); done
+    clamscan -r --log="$RAW/clamav.txt" "${DIRS[@]}" 2>&1
+    STATO[clamav]="eseguito (${DIRS[*]})"
 elif [[ $DO_CLAMAV -eq 0 ]]; then STATO[clamav]="saltato (--no-clamav)"
 else STATO[clamav]="non disponibile"; warn "ClamAV non disponibile"; fi
 
 # =============================================================================
 #  FASE 3 - ANALISI DEL RISCHIO E REPORT
 # =============================================================================
-step "FASE 3 - Calcolo del rischio (impatto x probabilita') e report"
+fase "Calcolo del rischio (impatto x probabilita') e report" "pochi secondi"
 { for k in "${!STATO[@]}"; do echo "$k=${STATO[$k]}"; done; } > "$RAW/stato-fonti.txt"
 case $PM in
     apt) CMD_AGG="sudo apt update && sudo apt full-upgrade" ;;
@@ -554,21 +715,23 @@ case $PM in
     pacman) CMD_AGG="sudo pacman -Syu" ;;
     apk) CMD_AGG="sudo apk upgrade" ;;
 esac
+SSH_SERVIZIO=ssh; [[ $FAM != debian ]] && SSH_SERVIZIO=sshd
 
 if ! command -v python3 >/dev/null; then
     warn "python3 non disponibile: niente analisi automatica, restano gli output grezzi in $RAW"
 else
-if [[ $ANONIMO -eq 1 ]]; then R_HOST="$NOME"; R_IP="(omesso)"; R_UT="(omesso)"
-else R_HOST="$NOME"; R_IP="$(hostname -I 2>/dev/null || hostname -i)"; R_UT="$UTENTE"; fi
-export A_OUT="$OUT" A_RAW="$RAW" A_HOST="$R_HOST" A_OS="${PRETTY_NAME:-$ID}" A_KERNEL="$(uname -r)" \
-       A_IP="$R_IP" A_DATA="$(date '+%d/%m/%Y %H:%M')" A_UTENTE="$R_UT" \
-       A_CMD_AGG="$CMD_AGG" A_PM="$PM" A_VER="$VERSIONE_SCRIPT" A_NOMEFILE="report-${NOME}-${DATA}"
+if [[ $ANONIMO -eq 1 ]]; then R_IP="(omesso)"; R_UT="(omesso)"
+else R_IP="$(hostname -I 2>/dev/null || hostname -i)"; R_UT="$UTENTE"; fi
+export A_OUT="$OUT" A_RAW="$RAW" A_HOST="$NOME" A_OS="${PRETTY_NAME:-$ID}" A_KERNEL="$(uname -r)" \
+       A_IP="$R_IP" A_DATA="$(date '+%d/%m/%Y %H:%M')" A_UTENTE="$R_UT" A_PROFILO="$PROFILO" \
+       A_CMD_AGG="$CMD_AGG" A_PM="$PM" A_VER="$VERSIONE_SCRIPT" A_NOMEFILE="report-${NOME}-${DATA}" \
+       A_SSH_SERVIZIO="$SSH_SERVIZIO"
 python3 - <<'PY'
 # -*- coding: utf-8 -*-
 """Analisi del rischio: legge gli output grezzi, assegna impatto e probabilità
 (scale 1-5) a ogni rilevazione, calcola rischio = impatto x probabilità e
-genera tabella a schermo, rischi.csv, report.md e report .docx (senza pandoc)."""
-import os, re, csv, zipfile, datetime
+genera tabella a schermo, rischi.csv, report.html (semaforo) e report .docx, solo con la libreria standard."""
+import os, re, csv, zipfile, datetime, html, json
 import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
 
@@ -753,6 +916,14 @@ for l in leggi("clamav.txt").splitlines():
         aggiungi("Malware", l.strip(), "ClamAV", 5, 4,
                  "Mettere in quarantena o rimuovere il file, individuare come è arrivato sul sistema")
 
+# ---------------------------------------------------------------- SSH attivato di recente
+ssh = kv(leggi("ssh.txt"))
+g = ssh.get("SSH_GIORNI", "n/d")
+if ssh.get("SSH_ATTIVO") == "si" and g.isdigit() and int(g) <= 7:
+    aggiungi("Rete", f"Server SSH attivato o installato {'oggi' if g == '0' else g + ' giorni fa'}: se serve solo "
+             "per l'assessment aumenta la superficie d'attacco", "Script (systemd / pacchetti)", 3, 2,
+             f"Se non serve, a fine lavoro: sudo systemctl disable --now {E['A_SSH_SERVIZIO']}")
+
 rischi.sort(key=lambda x: (-x["rischio"], -x["impatto"], x["categoria"]))
 for i, x in enumerate(rischi, 1):
     x["n"] = i
@@ -781,10 +952,10 @@ for x in rischi[:25]:
 if len(rischi) > 25:
     print(f"  ... altre {len(rischi) - 25} righe nel report e in rischi.csv")
 
-# ---------------------------------------------------------------- contenuto del report (comune a md e docx)
+# ---------------------------------------------------------------- contenuto del report (comune a html e docx)
 info = [("Nome host", E["A_HOST"]), ("Sistema operativo", E["A_OS"]), ("Kernel", E["A_KERNEL"]),
         ("Indirizzi IP", E["A_IP"].strip()), ("Data assessment", E["A_DATA"]), ("Eseguito da", E["A_UTENTE"]),
-        ("Gestore pacchetti", E["A_PM"]), ("Versione AO-LRAT", E["A_VER"])]
+        ("Gestore pacchetti", E["A_PM"]), ("Profilo di scansione", E["A_PROFILO"]), ("Versione AO-LRAT", E["A_VER"])]
 riep = [("Rischi critici", str(conteggi["Critico"])), ("Rischi alti", str(conteggi["Alto"])),
         ("Rischi medi", str(conteggi["Medio"])), ("Rischi bassi", str(conteggi["Basso"])),
         ("Totale rilevazioni", str(len(rischi))), ("Lynis hardening index", f"{hidx}/100"),
@@ -804,22 +975,9 @@ limiti = ("Valutazione automatica: i valori di impatto e probabilità sono stime
           "La scansione Nmap è eseguita dall'interno (localhost); per la vista di un attaccante serve una "
           "scansione da un'altra macchina. Gli strumenti di audit installati modificano la macchina analizzata.")
 
-# ---------------------------------------------------------------- report.md
-def md_tab(intest, righe):
-    out = ["| " + " | ".join(intest) + " |", "|" + "---|" * len(intest)]
-    for r in righe:
-        out.append("| " + " | ".join(str(c).replace("|", "\\|").replace("\n", " ") for c in r) + " |")
-    return "\n".join(out)
 INT = ["#", "Categoria", "Rilevazione", "Fonti", "I", "P", "R", "Livello", "Contromisura"]
 righe_r = [[x["n"], x["categoria"], x["descrizione"], x["fonti"], x["impatto"], x["probabilita"],
             x["rischio"], x["livello"], x["contromisura"]] for x in rischi]
-md = [f"# Risk assessment - {E['A_HOST']}", "", f"*{E['A_DATA']}*", "", "## Dati della macchina", "",
-      md_tab(["Voce", "Valore"], info), "", "## Riepilogo", "", md_tab(["Indicatore", "Valore"], riep), "",
-      "## Metodo", "", metodo, "", "## Tabella dei rischi (rischio = impatto x probabilità)", "",
-      md_tab(INT, righe_r) if rischi else "Nessuna rilevazione.", "", "## Fonti utilizzate", "",
-      md_tab(["Fonte", "Stato"], fonti_tab), "", "## Limiti", "", limiti, ""]
-with open(os.path.join(OUT, "report.md"), "w", encoding="utf-8") as f:
-    f.write("\n".join(md))
 
 # ---------------------------------------------------------------- report .docx (OOXML minimo, solo libreria standard)
 CTRL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x1b]|\[[0-9;]*m")
@@ -870,7 +1028,8 @@ else:
 corpo += [par("Fonti utilizzate", "Heading1"), tab(["Fonte", "Stato"], fonti_tab, [1, 3]),
           par("Limiti della valutazione", "Heading1"), par(limiti),
           par("File allegati", "Heading1"),
-          par("Gli output originali di ogni strumento sono nella cartella output-grezzi; la tabella dei "
+          par("Il riepilogo a semaforo con le spiegazioni è in report.html (si apre con il browser). "
+              "Gli output originali di ogni strumento sono nella cartella output-grezzi; la tabella dei "
               "rischi è disponibile anche in rischi.csv (apribile con Excel) e, se eseguito OVAL, il "
               "dettaglio delle vulnerabilità è in oval-report.html.")]
 documento = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -913,16 +1072,111 @@ with zipfile.ZipFile(docx, "w", zipfile.ZIP_DEFLATED) as z:
     for nome, contenuto in parti.items():
         z.writestr(nome, contenuto)
 print(f"\n  Report Word: {docx}")
+# ---------------------------------------------------------------- report.html a semaforo (autonomo, senza librerie)
+SPIEGA = {
+    "Rete": ("Un servizio di questa macchina è raggiungibile da altri computer della rete.",
+             "Ogni servizio esposto è una porta d'ingresso: se ha un difetto o una password debole, un attaccante può entrare da lì."),
+    "Vulnerabilità": ("Un programma installato ha un difetto di sicurezza noto e già pubblicato.",
+                      "Le vulnerabilità note sono le prime che gli attaccanti provano, spesso in automatico; la correzione esiste già, basta aggiornare."),
+    "Manutenzione": ("Ci sono aggiornamenti disponibili che non sono ancora stati installati.",
+                     "Un sistema non aggiornato accumula difetti già risolti dai produttori."),
+    "Configurazione": ("Un'impostazione del sistema è meno sicura di quanto raccomandato.",
+                       "Accessi, permessi o servizi configurati in modo debole rendono un attacco più facile o più dannoso."),
+    "Rootkit": ("È stata trovata una traccia compatibile con un rootkit, un programma che nasconde un intruso.",
+                "Se confermato, la macchina è compromessa e l'attaccante può averne il controllo completo."),
+    "Rootkit/integrità": ("Un controllo di integrità ha dato un avviso su file o configurazioni di sistema.",
+                          "Può indicare file di sistema modificati; spesso è un falso allarme, ma va verificato."),
+    "Malware": ("Un file corrisponde alla firma di un software dannoso.",
+                "Il file può danneggiare il sistema o i dati, oppure diffondersi ad altri computer."),
+}
+if conteggi["Critico"]:
+    sem, sem_t, sem_d = "rosso", "Situazione critica", "Ci sono rischi critici: vanno affrontati subito, a partire da quelli qui sotto."
+elif conteggi["Alto"]:
+    sem, sem_t, sem_d = "giallo", "Da migliorare", "Nessun rischio critico, ma ci sono rischi alti da correggere."
+else:
+    sem, sem_t, sem_d = "verde", "Buona", "Nessun rischio critico o alto: restano solo interventi di miglioramento."
+h = html.escape
+def card(x):
+    cosa, perche = SPIEGA.get(x["categoria"], ("", ""))
+    return (f'<div class="card l-{x["livello"]}"><div class="top"><span class="badge l-{x["livello"]}">{h(x["livello"])} · '
+            f'rischio {x["rischio"]} = {x["impatto"]} × {x["probabilita"]}</span><span class="cat">{h(x["categoria"])}</span></div>'
+            f'<h3>{h(CTRL.sub("", x["descrizione"]))}</h3>'
+            f'<p><b>Cosa significa:</b> {h(cosa)}</p><p><b>Perché è pericoloso:</b> {h(perche)}</p>'
+            f'<p><b>Come risolvere:</b> {h(x["contromisura"])}</p><p class="fonte">Fonte: {h(x["fonti"])}</p></div>')
+righe_html = "".join(
+    f'<tr data-l="{x["livello"]}"><td>{x["n"]}</td><td><span class="badge l-{x["livello"]}">{x["livello"]}</span></td>'
+    f'<td class="num">{x["rischio"]}</td><td class="num">{x["impatto"]}</td><td class="num">{x["probabilita"]}</td>'
+    f'<td>{h(x["categoria"])}</td><td>{h(CTRL.sub("", x["descrizione"]))}</td><td>{h(x["fonti"])}</td>'
+    f'<td>{h(x["contromisura"])}</td></tr>' for x in rischi)
+tab_kv = lambda righe: "".join(f"<tr><th>{h(k)}</th><td>{h(str(v))}</td></tr>" for k, v in righe)
+pagina = f"""<!DOCTYPE html><html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>AO-LRAT - {h(E['A_HOST'])}</title>
+<style>
+:root{{--rosso:#c00000;--alto:#e46c0a;--giallo:#e6b800;--verde:#2e7d32;--blu:#1f3864}}
+body{{font-family:system-ui,Segoe UI,Calibri,Arial,sans-serif;margin:0;background:#f4f5f7;color:#1d1d1f}}
+header{{background:var(--blu);color:#fff;padding:18px 28px}} header h1{{margin:0;font-size:22px}} header p{{margin:4px 0 0;opacity:.85}}
+main{{max-width:1180px;margin:0 auto;padding:20px}}
+.box{{background:#fff;border-radius:10px;padding:18px 22px;margin-bottom:18px;box-shadow:0 1px 3px rgba(0,0,0,.08)}}
+.sem{{display:flex;align-items:center;gap:22px}} .luci{{background:#222;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px}}
+.luce{{width:34px;height:34px;border-radius:50%;background:#444}} .on-rosso .r,.on-giallo .g,.on-verde .v{{box-shadow:0 0 14px currentColor}}
+.on-rosso .r{{background:var(--rosso);color:var(--rosso)}} .on-giallo .g{{background:var(--giallo);color:var(--giallo)}} .on-verde .v{{background:var(--verde);color:var(--verde)}}
+.sem h2{{margin:0;font-size:26px}} .conti{{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}}
+.conto{{padding:8px 14px;border-radius:8px;color:#fff;font-weight:600}}
+.l-Critico{{background:var(--rosso);color:#fff}} .l-Alto{{background:var(--alto);color:#fff}} .l-Medio{{background:var(--giallo);color:#000}} .l-Basso{{background:var(--verde);color:#fff}}
+.cards{{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}}
+.card{{background:#fff;border-radius:10px;padding:14px 16px;border-left:8px solid;box-shadow:0 1px 3px rgba(0,0,0,.08)}}
+.card.l-Critico{{border-color:var(--rosso);background:#fff;color:#1d1d1f}} .card.l-Alto{{border-color:var(--alto);background:#fff;color:#1d1d1f}}
+.card.l-Medio{{border-color:var(--giallo);background:#fff;color:#1d1d1f}} .card.l-Basso{{border-color:var(--verde);background:#fff;color:#1d1d1f}}
+.card h3{{font-size:15px;margin:8px 0}} .card p{{margin:6px 0;font-size:14px}} .fonte{{color:#666;font-size:12px!important}}
+.top{{display:flex;justify-content:space-between;align-items:center;gap:8px}} .cat{{color:#555;font-size:13px}}
+.badge{{border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600;white-space:nowrap}}
+table{{border-collapse:collapse;width:100%;font-size:13px}} th,td{{border-bottom:1px solid #e3e3e3;padding:6px 8px;text-align:left;vertical-align:top}}
+thead th{{background:var(--blu);color:#fff;position:sticky;top:0}} td.num{{text-align:center}}
+.filtri{{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}} .filtri button{{border:1px solid #bbb;background:#fff;border-radius:6px;padding:6px 12px;cursor:pointer}}
+.filtri button.att{{background:var(--blu);color:#fff;border-color:var(--blu)}} .filtri input{{flex:1;min-width:200px;padding:6px 10px;border:1px solid #bbb;border-radius:6px}}
+.kv th{{width:260px;background:#f0f2f5}} small{{color:#666}}
+</style></head><body>
+<header><h1>Risk assessment - {h(E['A_HOST'])}</h1><p>{h(E['A_OS'])} · {h(E['A_DATA'])} · profilo {h(E['A_PROFILO'])} · AO-LRAT {h(E['A_VER'])}</p></header>
+<main>
+<div class="box sem"><div class="luci on-{sem}"><div class="luce r"></div><div class="luce g"></div><div class="luce v"></div></div>
+<div><h2>{sem_t}</h2><div>{h(sem_d)}</div><div class="conti">
+<span class="conto l-Critico">Critici: {conteggi['Critico']}</span><span class="conto l-Alto">Alti: {conteggi['Alto']}</span>
+<span class="conto l-Medio">Medi: {conteggi['Medio']}</span><span class="conto l-Basso">Bassi: {conteggi['Basso']}</span>
+<span class="conto" style="background:var(--blu)">Lynis hardening index: {h(str(hidx))}/100</span></div></div></div>
+<div class="box"><h2 style="margin-top:0">I rischi più importanti</h2><div class="cards">{''.join(card(x) for x in rischi[:5]) or '<p>Nessuna rilevazione.</p>'}</div></div>
+<div class="box"><h2 style="margin-top:0">Tutti i rischi (rischio = impatto × probabilità)</h2>
+<div class="filtri"><button class="att" data-f="">Tutti ({len(rischi)})</button>
+<button data-f="Critico">Critici</button><button data-f="Alto">Alti</button><button data-f="Medio">Medi</button><button data-f="Basso">Bassi</button>
+<input id="cerca" placeholder="Cerca (es. ssh, firewall, openssl)..."></div>
+<div style="max-height:620px;overflow:auto"><table id="t"><thead><tr><th>#</th><th>Livello</th><th>R</th><th>I</th><th>P</th><th>Categoria</th><th>Rilevazione</th><th>Fonti</th><th>Contromisura</th></tr></thead>
+<tbody>{righe_html}</tbody></table></div>
+<p><small>I = impatto (1-5), P = probabilità (1-5), R = rischio (1-25). Livelli: 1-4 Basso, 5-9 Medio, 10-14 Alto, 15-25 Critico.</small></p></div>
+<div class="box"><h2 style="margin-top:0">Dati della macchina e riepilogo</h2><table class="kv">{tab_kv(info)}{tab_kv(riep)}</table></div>
+<div class="box"><h2 style="margin-top:0">Fonti utilizzate</h2><table class="kv">{tab_kv(fonti_tab)}</table>
+<h3>Metodo</h3><p>{h(metodo)}</p><h3>Limiti</h3><p>{h(limiti)}</p></div>
+</main>
+<script>
+(function(){{var f="",q="",rows=[].slice.call(document.querySelectorAll("#t tbody tr"));
+function ap(){{rows.forEach(function(r){{var ok=(!f||r.dataset.l===f)&&(!q||r.textContent.toLowerCase().indexOf(q)>=0);r.style.display=ok?"":"none";}});}}
+[].forEach.call(document.querySelectorAll(".filtri button"),function(b){{b.onclick=function(){{
+[].forEach.call(document.querySelectorAll(".filtri button"),function(x){{x.classList.remove("att");}});b.classList.add("att");f=b.dataset.f;ap();}};}});
+document.getElementById("cerca").oninput=function(e){{q=e.target.value.toLowerCase();ap();}};}})();
+</script></body></html>"""
+with open(os.path.join(OUT, "report.html"), "w", encoding="utf-8") as f:
+    f.write(pagina)
+print(f"  Report a semaforo (browser): {os.path.join(OUT, 'report.html')}")
+
 PY
 fi
 
 # =============================================================================
-#  FASE 4 - PULIZIA (facoltativa) E RIEPILOGO
+#  FASE 4 - PERMESSI, PULIZIA (facoltativa), CONSEGNA DEI RISULTATI
 # =============================================================================
 chown -R "$UTENTE:$(id -gn "$UTENTE" 2>/dev/null || echo "$UTENTE")" "$OUT" 2>/dev/null
+chmod -R go-rwx "$OUT" 2>/dev/null        # i report elencano le debolezze della macchina: solo il proprietario
 
 if [[ $PULISCI -eq 1 ]]; then
-    step "FASE 4 - Rimozione degli strumenti installati dallo script"
+    step "Rimozione degli strumenti installati dallo script"
     if [[ -s "$AUDIT_DIR/pacchetti-aggiunti.txt" ]]; then
         echo "  Pacchetti: $(tr '\n' ' ' < "$AUDIT_DIR/pacchetti-aggiunti.txt")"
         # shellcheck disable=SC2046
@@ -932,12 +1186,113 @@ if [[ $PULISCI -eq 1 ]]; then
     rm -rf "$AUDIT_DIR" && ok "Rimossa $AUDIT_DIR (Lynis, OVAL, elenchi pacchetti)"
 fi
 
-IP=$( (hostname -I 2>/dev/null || hostname -i) | tr ' ' '\n' | grep -E '^[0-9]+(\.[0-9]+){3}$' | grep -v '^10\.0\.2\.' | head -1)
-IP="${IP:-<server>}"; UT_MSG="$UTENTE"
-[[ $ANONIMO -eq 1 ]] && { IP="<server>"; UT_MSG="<utente>"; }
-echo -e "\n${G}Fatto.${N} Risultati SUL SERVER in: ${OUT}"
+IP=$( (hostname -I 2>/dev/null || hostname -i) | tr ' ' '\n' | grep -E '^[0-9]+(\.[0-9]+){3}$' | grep -v '^10\.0\.2\.' | grep -v '^127\.' | head -1)
+UT_MSG="$UTENTE"; IP_MSG="${IP:-<server>}"
+[[ $ANONIMO -eq 1 ]] && { IP_MSG="<server>"; UT_MSG="<utente>"; }
+
+T_TOT=$(( $(date +%s) - INIZIO ))
+echo -e "\n${G}Assessment completato in $((T_TOT/60)) min $((T_TOT%60)) s.${N} Risultati SUL COMPUTER ANALIZZATO in: ${OUT}"
 ls -1 "$OUT"
-echo
-echo "Per averli sul tuo PC (Linux/macOS/Windows), dal PC e non dal server:"
-echo "  scp -r ${UT_MSG}@${IP}:${OUT} ."
-echo "Oppure lancia l'assessment direttamente dal PC:  bash AO-LRAT.sh --remoto ${UT_MSG}@${IP}"
+if grep -q '^SSH_ATTIVO=si' "$RAW/ssh.txt" 2>/dev/null && [[ "$SSH_GIORNI" =~ ^[0-9]+$ ]] && (( SSH_GIORNI <= 7 )); then
+    echo
+    warn "Il server SSH risulta attivato o installato da ${SSH_GIORNI} giorni: se serviva solo per l'assessment,"
+    echo "      disattivalo a fine lavoro con:  sudo systemctl disable --now $SSH_SERVIZIO"
+fi
+
+# --- download del report dal browser di un altro PC (server web temporaneo, protetto da token)
+condividi_report() {
+    local ipc="$IP" porta token pid fw="" file_porta
+    [[ -z "$ipc" ]] && { warn "Nessun indirizzo di rete utilizzabile per il download"; return 1; }
+    token=$(python3 -c 'import secrets; print(secrets.token_urlsafe(9))')
+    file_porta=$(mktemp)
+    python3 - "$OUT" "$ipc" "$token" "$file_porta" <<'PYSRV' &
+import sys, os, io, zipfile, socket, html, threading, http.server
+cartella, ip, token, file_porta = sys.argv[1:5]
+pref = "/" + token + "/"
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def invia(self, codice, tipo, dati, nome=None):
+        self.send_response(codice); self.send_header("Content-Type", tipo)
+        self.send_header("Content-Length", str(len(dati))); self.send_header("Cache-Control", "no-store")
+        if nome: self.send_header("Content-Disposition", f'attachment; filename="{nome}"')
+        self.end_headers(); self.wfile.write(dati)
+    def do_GET(self):
+        if not self.path.startswith(pref):
+            return self.invia(404, "text/plain", b"Non trovato")
+        rich = self.path[len(pref):]
+        if rich in ("", "index.html"):
+            voci = sorted(f for f in os.listdir(cartella) if os.path.isfile(os.path.join(cartella, f)))
+            righe = "".join(f'<li><a href="{html.escape(f)}">{html.escape(f)}</a></li>' for f in voci)
+            pag = (f"<!DOCTYPE html><meta charset=utf-8><title>AO-LRAT</title><body style='font-family:sans-serif;max-width:700px;margin:30px auto'>"
+                   f"<h2>AO-LRAT - risultati dell'assessment</h2><p><a href='tutto.zip'><b>Scarica tutto (ZIP)</b></a></p>"
+                   f"<p>Oppure i singoli file:</p><ul>{righe}</ul><p style='color:#666'>Il report a semaforo e' report.html, "
+                   f"il report Word e' il file .docx.</p></body>")
+            return self.invia(200, "text/html; charset=utf-8", pag.encode())
+        if rich == "tutto.zip":
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+                for rad, _, files in os.walk(cartella):
+                    for f in files:
+                        p = os.path.join(rad, f); z.write(p, os.path.relpath(p, os.path.dirname(cartella)))
+            print(f"  Scaricato: tutto.zip ({self.client_address[0]})", flush=True)
+            return self.invia(200, "application/zip", buf.getvalue(), os.path.basename(cartella) + ".zip")
+        nome = os.path.basename(rich)
+        p = os.path.join(cartella, nome)
+        if nome != rich or not os.path.isfile(p):
+            return self.invia(404, "text/plain", b"Non trovato")
+        tipo = {"html": "text/html; charset=utf-8", "csv": "text/csv; charset=utf-8"}.get(nome.rsplit(".", 1)[-1], "application/octet-stream")
+        print(f"  Scaricato: {nome} ({self.client_address[0]})", flush=True)
+        with open(p, "rb") as fh:
+            return self.invia(200, tipo, fh.read(), None if tipo.startswith("text/html") else nome)
+for porta in range(8000, 8100):
+    try:
+        srv = http.server.ThreadingHTTPServer((ip, porta), H); break
+    except OSError:
+        continue
+else:
+    sys.exit(1)
+open(file_porta, "w").write(str(porta))
+threading.Timer(900, srv.shutdown).start()        # si spegne comunque dopo 15 minuti
+srv.serve_forever()
+PYSRV
+    pid=$!
+    for _ in 1 2 3 4 5 6 7 8 9 10; do [[ -s "$file_porta" ]] && break; sleep 0.3; done
+    porta=$(cat "$file_porta" 2>/dev/null); rm -f "$file_porta"
+    [[ -n "$porta" ]] || { warn "Impossibile avviare il server web temporaneo"; kill "$pid" 2>/dev/null; return 1; }
+    # apre la porta nel firewall solo per il tempo del download
+    if command -v ufw >/dev/null && grep -q 'Status: active' <<<"$(ufw status 2>/dev/null)"; then
+        ufw allow "$porta/tcp" >/dev/null && fw=ufw
+    elif systemctl is-active --quiet firewalld 2>/dev/null; then
+        firewall-cmd --add-port="$porta/tcp" >/dev/null && fw=firewalld
+    fi
+    chiudi_condivisione() {
+        kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+        [[ $fw == ufw ]] && ufw delete allow "$porta/tcp" >/dev/null
+        [[ $fw == firewalld ]] && firewall-cmd --remove-port="$porta/tcp" >/dev/null
+        ok "Server web temporaneo spento${fw:+ e porta $porta richiusa nel firewall}"
+    }
+    trap 'chiudi_condivisione; exit 130' INT TERM
+    echo
+    echo -e "  Apri questo indirizzo nel browser del tuo PC (es. Windows) e scarica i file:"
+    echo -e "      ${G}http://${ipc}:${porta}/${token}/${N}"
+    echo    "  Il link funziona solo con il codice finale, solo per questa cartella e si spegne entro 15 minuti."
+    read -r -t 900 -p "  Premi Invio qui quando hai finito di scaricare... " _ </dev/tty
+    echo
+    chiudi_condivisione
+    trap - INT TERM
+}
+CONDIVISO=0
+if [[ $INTERATTIVO -eq 1 && "$CONDIVIDI" != no ]] && command -v python3 >/dev/null; then
+    r=si
+    if [[ "$CONDIVIDI" != si ]]; then
+        echo
+        chiedi_sn r "Vuoi scaricare il report sul tuo PC dal browser (link temporaneo)?" si
+    fi
+    [[ $r == si ]] && condividi_report && CONDIVISO=1
+fi
+if [[ $CONDIVISO -eq 0 ]]; then
+    echo
+    echo "Per avere i risultati sul tuo PC (Linux/macOS/Windows), dal PC e non da qui:"
+    echo "  scp -r ${UT_MSG}@${IP_MSG}:${OUT} ."
+    echo "Oppure la prossima volta lancia l'assessment dal PC:  bash AO-LRAT.sh --remoto ${UT_MSG}@${IP_MSG}"
+fi

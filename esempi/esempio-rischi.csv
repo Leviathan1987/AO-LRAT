@@ -1,0 +1,15 @@
+N;Categoria;Rilevazione;Fonti;Impatto;Probabilità;Rischio;Livello;Contromisura;Riferimento
+1;Malware;/tmp/eicar.com: Eicar-Test-Signature FOUND;ClamAV;5;4;20;Critico;Mettere in quarantena o rimuovere il file, individuare come è arrivato sul sistema;
+2;Rete;Porta 21/tcp in ascolto su 0.0.0.0 (FTP (credenziali in chiaro), processo vsftpd) - ftp vsftpd 3.0.5;ss + Nmap;5;4;20;Critico;"Disattivare il servizio se non serve; altrimenti limitarlo all'interfaccia necessaria e filtrarlo con il firewall (es. ufw/firewalld)";
+3;Configurazione;PermitRootLogin is set to yes;Lynis (SSH-7408, warning);4;4;16;Critico;Set PermitRootLogin to no;SSH-7408
+4;Configurazione;iptables module(s) loaded, but no rules active;Lynis (FIRE-4512, warning);4;4;16;Critico;Vedi https://cisofy.com/lynis/controls/FIRE-4512/;FIRE-4512
+5;Vulnerabilità;USN-7001-1 -- OpenSSH vulnerabilities [gravità: High] - riguarda un servizio esposto in rete;OpenSCAP/OVAL;4;4;16;Critico;Applicare gli aggiornamenti di sicurezza: sudo apt update && sudo apt full-upgrade;oval:a:1
+6;Vulnerabilità;1 aggiornamento di sicurezza non applicato (coerente con OVAL);Gestore pacchetti + OVAL;4;4;16;Critico;Applicare gli aggiornamenti: sudo apt update && sudo apt full-upgrade;
+7;Rete;Nessun firewall attivo con criterio di blocco in ingresso;Script (ufw/firewalld/nft/iptables);4;3;12;Alto;Attivare un firewall con policy di default 'deny' in ingresso e aprire solo le porte necessarie;
+8;Rootkit/integrità;SSH root access allowed;rkhunter;4;3;12;Alto;"Analizzare la segnalazione nel log /var/log/rkhunter.log; se legittima aggiornare la baseline con 'rkhunter --propupd'";
+9;Rete;Porta 22/tcp in ascolto su 0.0.0.0 (SSH, processo sshd) - ssh OpenSSH 9.9p1;ss + Nmap;3;4;12;Alto;"Disattivare il servizio se non serve; altrimenti limitarlo all'interfaccia necessaria e filtrarlo con il firewall (es. ufw/firewalld)";
+10;Rootkit;Checking bindshell... INFECTED (PORTS:  465);chkrootkit;5;2;10;Alto;"Verificare manualmente (chkrootkit produce falsi positivi); se confermato isolare la macchina e reinstallarla da fonte affidabile";
+11;Vulnerabilità;USN-7002-1 -- libxml2 vulnerability [gravità: Medium];OpenSCAP/OVAL;3;3;9;Medio;Applicare gli aggiornamenti di sicurezza: sudo apt update && sudo apt full-upgrade;oval:a:2
+12;Configurazione;Configure password hashing rounds in /etc/login.defs;Lynis (AUTH-9230, suggerimento);4;2;8;Medio;Vedi https://cisofy.com/lynis/controls/AUTH-9230/;AUTH-9230
+13;Manutenzione;1 aggiornamento in sospeso;Gestore pacchetti;2;2;4;Basso;Pianificare l'aggiornamento periodico del sistema: sudo apt update && sudo apt full-upgrade;
+14;Configurazione;Add a legal banner to /etc/issue;Lynis (BANN-7126, suggerimento);1;2;2;Basso;Vedi https://cisofy.com/lynis/controls/BANN-7126/;BANN-7126

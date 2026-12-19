@@ -1,0 +1,18 @@
+  Riepilogo: Critico: 6  Alto: 4  Medio: 2  Basso: 2   |  Lynis hardening index: 61/100
+
+    #  Livello   R = I x P  Categoria        Rilevazione
+  --------------------------------------------------------------------------------------------------------------
+    1  Critico  20 = 5 x 4  Malware          /tmp/eicar.com: Eicar-Test-Signature FOUND
+    2  Critico  20 = 5 x 4  Rete             Porta 21/tcp in ascolto su 0.0.0.0 (FTP (credenziali in chiaro), proc…
+    3  Critico  16 = 4 x 4  Configurazione   PermitRootLogin is set to yes
+    4  Critico  16 = 4 x 4  Configurazione   iptables module(s) loaded, but no rules active
+    5  Critico  16 = 4 x 4  Vulnerabilità    USN-7001-1 -- OpenSSH vulnerabilities [gravità: High] - riguarda un s…
+    6  Critico  16 = 4 x 4  Vulnerabilità    1 aggiornamento di sicurezza non applicato (coerente con OVAL)
+    7  Alto     12 = 4 x 3  Rete             Nessun firewall attivo con criterio di blocco in ingresso
+    8  Alto     12 = 4 x 3  Rootkit/integri… SSH root access allowed
+    9  Alto     12 = 3 x 4  Rete             Porta 22/tcp in ascolto su 0.0.0.0 (SSH, processo sshd) - ssh OpenSSH…
+   10  Alto     10 = 5 x 2  Rootkit          Checking bindshell... INFECTED (PORTS:  465)
+   11  Medio     9 = 3 x 3  Vulnerabilità    USN-7002-1 -- libxml2 vulnerability [gravità: Medium]
+   12  Medio     8 = 4 x 2  Configurazione   Configure password hashing rounds in /etc/login.defs
+   13  Basso     4 = 2 x 2  Manutenzione     1 aggiornamento in sospeso
+   14  Basso     2 = 1 x 2  Configurazione   Add a legal banner to /etc/issue

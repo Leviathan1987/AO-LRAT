@@ -18,6 +18,11 @@
 # locale = assessment su questa macchina (con sudo) | remoto = sul server qui sotto via SSH
 MODALITA=locale
 
+# --- Profilo della scansione
+# rapido   = 5-15 minuti: Nmap sulle 1000 porte principali, ClamAV su /home /root /tmp /var/tmp /dev/shm
+# completo = 20-45 minuti: Nmap su tutte le porte, ClamAV anche su /etc /opt /srv /usr/local
+PROFILO=rapido
+
 # --- Server da analizzare (solo per l'uso da fuori: --remoto / AO-LRAT-remoto.bat)
 # Utente SSH con privilegi sudo sul server.               Esempio: mario
 SERVER_UTENTE=
@@ -47,3 +52,6 @@ ANONIMO=no
 NO_CLAMAV=no
 # si = a fine assessment rimuove gli strumenti installati dallo script.
 PULISCI=no
+# Download del report dal browser di un altro PC a fine assessment (solo uso da dentro):
+# chiedi = lo propone, si = lo avvia senza chiedere, no = mai.
+CONDIVIDI=chiedi
