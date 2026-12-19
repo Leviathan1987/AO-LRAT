@@ -142,27 +142,17 @@ set /p "CFG_SERVER_PORTA=  Porta SSH [!CFG_SERVER_PORTA!]: "
 if not defined CFG_SERVER_UTENTE ( echo [ERRORE] Utente obbligatorio: configurazione non salvata. & exit /b 1 )
 if not defined CFG_SERVER_INDIRIZZO ( echo [ERRORE] Indirizzo obbligatorio: configurazione non salvata. & exit /b 1 )
 echo.
-echo   Impostazioni consigliate: profilo rapido, ClamAV sulle cartelle a rischio,
-echo   report con il nome della macchina, strumenti mantenuti sul server.
-set "R=" & set /p "R=  Usare le impostazioni consigliate? [S/n]: "
-if /i not "!R!"=="n" goto guidata_consigliate
-set "R=" & set /p "R=  Profilo: 1 = rapido, 2 = completo [1]: "
+echo   Altre impostazioni, Invio = valore tra parentesi quadre:
+set "PD=1" & if /i "!CFG_PROFILO!"=="completo" set "PD=2"
+set "R=" & set /p "R=  Profilo: 1 = rapido 5-15 min, 2 = completo 20-45 min [!PD!]: "
+if not defined R set "R=!PD!"
 if "!R!"=="2" ( set "CFG_PROFILO=completo" ) else ( set "CFG_PROFILO=rapido" )
 if not defined CFG_CARTELLA_RISULTATI_PC set "CFG_CARTELLA_RISULTATI_PC=%CARTELLA%risultati"
 set /p "CFG_CARTELLA_RISULTATI_PC=  Cartella su questo PC per i risultati [!CFG_CARTELLA_RISULTATI_PC!]: "
 set /p "CFG_ETICHETTA=  Nome della macchina nel report, Invio = nome host [!CFG_ETICHETTA!]: "
-set "R=" & set /p "R=  Report anonimo, senza nome host, IP e utente? [s/N]: "
-call :si "!R!" && set "CFG_ANONIMO=si" || set "CFG_ANONIMO=no"
-set "R=" & set /p "R=  Saltare del tutto ClamAV? [s/N]: "
-call :si "!R!" && set "CFG_NO_CLAMAV=si" || set "CFG_NO_CLAMAV=no"
-set "R=" & set /p "R=  Rimuovere gli strumenti installati a fine assessment? [s/N]: "
-call :si "!R!" && set "CFG_PULISCI=si" || set "CFG_PULISCI=no"
-goto guidata_salva
-:guidata_consigliate
-if not defined CFG_PROFILO set "CFG_PROFILO=rapido"
-if not defined CFG_ANONIMO set "CFG_ANONIMO=no"
-if not defined CFG_NO_CLAMAV set "CFG_NO_CLAMAV=no"
-if not defined CFG_PULISCI set "CFG_PULISCI=no"
+call :chiedi_sn CFG_ANONIMO "Report anonimo, senza nome host, IP e utente?"
+call :chiedi_sn CFG_NO_CLAMAV "Saltare del tutto ClamAV?"
+call :chiedi_sn CFG_PULISCI "Rimuovere gli strumenti installati a fine assessment?"
 :guidata_salva
 > "!CONF_NUOVO!" (
     echo # ao-lrat.conf - creato dalla configurazione guidata di AO-LRAT-remoto.bat
@@ -184,6 +174,14 @@ echo.
 echo   Configurazione salvata. Le prossime volte basta lanciare AO-LRAT-remoto.bat
 exit /b 0
 
+
+:chiedi_sn
+set "D=!%~1!" & if /i not "!D!"=="si" set "D=no"
+if "!D!"=="si" ( set "SG=S/n" ) else ( set "SG=s/N" )
+set "R=" & set /p "R=  %~2 [!SG!]: "
+if not defined R set "R=!D!"
+call :si "!R!" && set "%~1=si" || set "%~1=no"
+exit /b 0
 :si
 for %%V in (si s 1 yes y true) do if /i "%~1"=="%%V" exit /b 0
 exit /b 1

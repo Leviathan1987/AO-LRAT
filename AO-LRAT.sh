@@ -148,7 +148,7 @@ configurazione_guidata() {
     echo "  Le risposte vengono salvate in: $CONF"
     echo "  Invio = valore tra parentesi quadre. Per rifarla: --configura"
     echo "=================================================================="
-    local m="" d=1 consigliate
+    local m="" d=1
     [[ "${CFG_MODALITA:-}" == remoto ]] && d=2
     echo "  Quale computer vuoi analizzare?"
     echo "    1) QUESTO computer ($(hostname)), quello su cui stai scrivendo"
@@ -169,28 +169,25 @@ configurazione_guidata() {
         CFG_MODALITA="locale"
     fi
     echo
-    echo "  Impostazioni consigliate: profilo rapido (5-15 min), ClamAV sulle cartelle a rischio,"
-    echo "  report con il nome della macchina, strumenti mantenuti, download del report dal browser."
-    chiedi_sn consigliate "Usare le impostazioni consigliate?" si
-    if [[ $consigliate == si ]]; then
-        CFG_PROFILO="${CFG_PROFILO:-rapido}"; CFG_ANONIMO="${CFG_ANONIMO:-no}"; CFG_NO_CLAMAV="${CFG_NO_CLAMAV:-no}"
-        CFG_PULISCI="${CFG_PULISCI:-no}"; CFG_CONDIVIDI="${CFG_CONDIVIDI:-chiedi}"
+    echo "  Altre impostazioni (Invio = valore tra parentesi quadre):"
+    local p pd=1; [[ "${CFG_PROFILO:-}" == completo ]] && pd=2
+    chiedi p "Profilo: 1) rapido (5-15 min)  2) completo (20-45 min)" "$pd"
+    [[ $p == 2 ]] && CFG_PROFILO="completo" || CFG_PROFILO="rapido"
+    if [[ $CFG_MODALITA == remoto ]]; then
+        chiedi CFG_CARTELLA_RISULTATI_PC "Cartella su questo PC per i risultati (Invio = predefinita)" "$CFG_CARTELLA_RISULTATI_PC"
     else
-        local p; chiedi p "Profilo: 1) rapido (5-15 min)  2) completo (20-45 min)" "1"
-        [[ $p == 2 ]] && CFG_PROFILO="completo" || CFG_PROFILO="rapido"
-        if [[ $CFG_MODALITA == remoto ]]; then
-            chiedi CFG_CARTELLA_RISULTATI_PC "Cartella su questo PC per i risultati (Invio = predefinita)" "$CFG_CARTELLA_RISULTATI_PC"
-        else
-            chiedi CFG_CARTELLA_OUTPUT_SERVER "Cartella per i risultati (Invio = home dell'utente)" "$CFG_CARTELLA_OUTPUT_SERVER"
-        fi
-        chiedi    CFG_ETICHETTA "Nome della macchina nel report (Invio = nome host)" "$CFG_ETICHETTA"
-        chiedi_sn CFG_ANONIMO   "Report anonimo (senza nome host, IP e utente)?"     "${CFG_ANONIMO:-no}"
-        chiedi_sn CFG_NO_CLAMAV "Saltare del tutto ClamAV?"                           "${CFG_NO_CLAMAV:-no}"
-        chiedi_sn CFG_PULISCI   "Rimuovere gli strumenti installati a fine assessment?" "${CFG_PULISCI:-no}"
-        if [[ $CFG_MODALITA == locale ]]; then
-            local c; chiedi_sn c "A fine analisi offrire il download del report dal browser?" si
-            [[ $c == si ]] && CFG_CONDIVIDI="chiedi" || CFG_CONDIVIDI="no"
-        fi
+        chiedi CFG_CARTELLA_OUTPUT_SERVER "Cartella per i risultati (Invio = home dell'utente)" "$CFG_CARTELLA_OUTPUT_SERVER"
+    fi
+    chiedi    CFG_ETICHETTA "Nome della macchina nel report (Invio = nome host)" "$CFG_ETICHETTA"
+    chiedi_sn CFG_ANONIMO   "Report anonimo (senza nome host, IP e utente)?"     "${CFG_ANONIMO:-no}"
+    chiedi_sn CFG_NO_CLAMAV "Saltare del tutto ClamAV?"                           "${CFG_NO_CLAMAV:-no}"
+    chiedi_sn CFG_PULISCI   "Rimuovere gli strumenti installati a fine assessment?" "${CFG_PULISCI:-no}"
+    if [[ $CFG_MODALITA == locale ]]; then
+        local c cd=si; [[ "${CFG_CONDIVIDI:-}" == no ]] && cd=no
+        chiedi_sn c "A fine analisi offrire il download del report dal browser?" "$cd"
+        [[ $c == si ]] && CFG_CONDIVIDI="chiedi" || CFG_CONDIVIDI="no"
+    else
+        CFG_CONDIVIDI="${CFG_CONDIVIDI:-chiedi}"
     fi
     ( umask 077
       cat > "$CONF" <<EOF

@@ -142,8 +142,8 @@ bash AO-LRAT.sh
 Se `git` non è installato: `sudo apt install -y git` (Debian/Ubuntu), `sudo dnf install -y git`
 (RHEL/Fedora), `sudo zypper install -y git` (SUSE), `sudo pacman -S git` (Arch).
 
-Alla prima esecuzione parte la **configurazione guidata** (punto 3.6): per questo metodo basta
-premere **Invio due volte** (1 = questo computer, impostazioni consigliate). Lo script si rilancia
+Alla prima esecuzione parte la **configurazione guidata** (punto 3.6): ogni domanda ha un valore
+predefinito, quindi per questo metodo basta premere **Invio** a ciascuna. Lo script si rilancia
 da solo con `sudo` (chiede la password), controlla rete, spazio e memoria, installa ciò che manca ed
 esegue l'assessment. Le volte successive basta `bash AO-LRAT.sh` dalla cartella `AO-LRAT`
 (per aggiornare prima: `git pull`).
@@ -207,8 +207,8 @@ cd AO-LRAT
 windows\AO-LRAT-remoto.bat
 ```
 
-Alla prima esecuzione il lanciatore chiede utente, indirizzo e porta del server e propone le
-impostazioni consigliate (Invio), poi parte; le volte successive basta rilanciarlo (anche con doppio
+Alla prima esecuzione il lanciatore chiede utente, indirizzo e porta del server e le altre
+impostazioni (Invio = valore predefinito), poi parte; le volte successive basta rilanciarlo (anche con doppio
 clic). Usa **lo script del repository clonato**, ne verifica l'impronta SHA-256 sul server prima di
 eseguirlo, porta i risultati in `windows\risultati\`, ripulisce il server e apre il **report a
 semaforo** nel browser. In alternativa, senza configurazione:
@@ -220,25 +220,22 @@ Nel repository non ci sono dati di nessun utente. **Alla prima esecuzione** lo s
 lanciatore Windows) fa poche domande, salva le risposte in `ao-lrat.conf` accanto allo script e avvia
 subito l'assessment. **Dalle volte successive basta lanciarlo, senza domande.**
 
+Le domande sono sempre tutte mostrate, ciascuna con il suo valore predefinito tra parentesi quadre:
+premendo solo Invio si accetta il valore proposto.
+
 | Domanda | Chiave salvata | Default (Invio) |
 |---|---|---|
 | Quale computer analizzare: **1** = quello su cui si sta scrivendo (si sceglie dentro il server/VM), **2** = un altro computer via SSH (si sceglie dal proprio PC) | `MODALITA` | 1 (`locale`) |
 | Utente SSH, indirizzo e porta del server (solo se 2) | `SERVER_UTENTE`, `SERVER_INDIRIZZO`, `SERVER_PORTA` | — obbligatori, porta 22 |
-| Usare le **impostazioni consigliate**? | — | Sì |
-
-Le impostazioni consigliate sono: profilo **rapido**, ClamAV sulle cartelle a rischio, report con il
-nome della macchina, strumenti mantenuti, download del report dal browser proposto a fine analisi.
-Rispondendo **n** si scelgono una per una:
-
-| Domanda (solo con "n") | Chiave salvata | Default |
-|---|---|---|
 | Profilo: 1 rapido, 2 completo | `PROFILO` | `rapido` |
 | Cartella dei risultati (sul PC se remoto, sulla macchina se locale) | `CARTELLA_RISULTATI_PC` / `CARTELLA_OUTPUT_SERVER` | `./risultati` (o `~/AO-LRAT-risultati`) / home dell'utente |
 | Nome della macchina nel report | `ETICHETTA` | Nome host (`macchina` se anonimo) |
 | Report anonimo, senza nome host, IP e utente | `ANONIMO` | no |
 | Saltare del tutto ClamAV | `NO_CLAMAV` | no |
 | Rimuovere gli strumenti a fine assessment | `PULISCI` | no |
-| Offrire il download del report dal browser (solo locale) | `CONDIVIDI` | `chiedi` |
+| Offrire il download del report dal browser (solo locale) | `CONDIVIDI` | sì (`chiedi`) |
+
+Rifacendo la configurazione, i valori predefiniti diventano le risposte date la volta precedente.
 
 - Per cambiare le risposte: `bash AO-LRAT.sh --configura` (Windows: `windows\AO-LRAT-remoto.bat --configura`).
 - Il file si può anche compilare a mano partendo dal modello commentato `ao-lrat.conf.example`.
@@ -464,10 +461,10 @@ bash test/esegui-test.sh
 
 I test simulano le distribuzioni (file `os-release` finti), i gestori pacchetti, gli strumenti di
 sicurezza e SSH con piccoli programmi di prova che restituiscono output realistici. Girano in una
-cartella temporanea, **senza root e senza modificare il sistema**, e verificano (39 prove):
+cartella temporanea, **senza root e senza modificare il sistema**, e verificano (41 prove):
 rilevamento di 8 distribuzioni e rifiuto di quelle non supportate, EPEL, report Word/HTML/CSV validi,
 **rischio = impatto × probabilità su ogni riga**, profili rapido e completo, report anonimo,
-configurazione guidata (prima e seconda esecuzione, permessi 600), modalità remota con verifica
+configurazione guidata (tutte le domande, risposte salvate, seconda esecuzione senza domande, permessi 600), modalità remota con verifica
 SHA-256, **blocco di uno script alterato**, pulizia del server, download dal browser (accesso senza
 codice e tentativi di uscire dalla cartella rifiutati).
 

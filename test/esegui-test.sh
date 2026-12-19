@@ -142,8 +142,11 @@ grep -q "\[8/8\]" "$T/p1.txt"; esito "avanzamento a fasi [n/8]" $?
 echo "-- configurazione guidata"
 if command -v script >/dev/null; then
     W="$T/wiz"; mkdir -p "$W"; cp "$REPO/AO-LRAT.sh" "$W/"
-    printf '\n\nn\n' | HOME="$T/home" PATH="$T/bin:$PATH" AUDIT_TEST_OSREL="$T/osrel/ubuntu" script -qec "bash $W/AO-LRAT.sh" /dev/null > "$T/w1.txt" 2>&1
-    grep -q '^MODALITA=locale' "$W/ao-lrat.conf" 2>/dev/null; esito "prima esecuzione: 2 Invio, configurazione salvata" $?
+    # risposte: computer=Invio, profilo=2, cartella/nome=Invio, anonimo=s, clamav/pulisci/download=Invio, poi "n" al download
+    printf '\n2\n\n\ns\n\n\n\nn\n' | HOME="$T/home" PATH="$T/bin:$PATH" AUDIT_TEST_OSREL="$T/osrel/ubuntu" script -qec "bash $W/AO-LRAT.sh" /dev/null > "$T/w1.txt" 2>&1
+    grep -q '^MODALITA=locale' "$W/ao-lrat.conf" 2>/dev/null; esito "prima esecuzione: configurazione salvata" $?
+    [[ $(grep -oE 'Profilo: 1\)|Cartella per i risultati|Nome della macchina|Report anonimo|Saltare del tutto ClamAV|Rimuovere gli strumenti|download del report dal browser\?' "$T/w1.txt" | wc -l) -ge 7 ]]; esito "tutte le 7 domande mostrate" $?
+    grep -q '^PROFILO=completo' "$W/ao-lrat.conf" && grep -q '^ANONIMO=si' "$W/ao-lrat.conf" && grep -q '^CONDIVIDI=chiedi' "$W/ao-lrat.conf"; esito "risposte e default salvati (completo, anonimo, download)" $?
     [[ "$(stat -c %a "$W/ao-lrat.conf" 2>/dev/null)" == 600 ]]; esito "ao-lrat.conf con permessi 600" $?
     HOME="$T/home" PATH="$T/bin:$PATH" AUDIT_TEST_OSREL="$T/osrel/ubuntu" script -qec "bash $W/AO-LRAT.sh --no-condividi" /dev/null < /dev/null > "$T/w2.txt" 2>&1
     ! grep -q "configurazione guidata" "$T/w2.txt" && grep -q "Report Word" "$T/w2.txt"; esito "seconda esecuzione: nessuna domanda" $?
