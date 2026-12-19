@@ -221,9 +221,10 @@ lanciatore Windows) fa poche domande, salva le risposte in `ao-lrat.conf` accant
 subito l'assessment. **Dalle volte successive basta lanciarlo, senza domande.**
 
 In modalità locale, subito dopo la scelta del computer, viene eseguito il **controllo preliminare**
-(internet, spazio libero in `/var`, memoria): se memoria o spazio non bastano per ClamAV, la domanda
-"Saltare ClamAV?" propone già **sì**. In modalità remota il controllo viene fatto sul server, prima
-dell'installazione.
+(internet, spazio libero in `/var`, memoria), **una volta sola**: dopo il passaggio a sudo vengono
+segnalati solo eventuali problemi bloccanti. Se memoria o spazio non bastano per ClamAV, con il
+profilo rapido la domanda "Saltare ClamAV?" propone già **sì**. In modalità remota il controllo viene
+fatto sul server, prima dell'installazione.
 
 Le domande sono sempre tutte mostrate, ciascuna con il suo valore predefinito tra parentesi quadre:
 premendo solo Invio si accetta il valore proposto.
@@ -236,7 +237,7 @@ premendo solo Invio si accetta il valore proposto.
 | Cartella dei risultati (sul PC se remoto, sulla macchina se locale) | `CARTELLA_RISULTATI_PC` / `CARTELLA_OUTPUT_SERVER` | `./risultati` (o `~/AO-LRAT-risultati`) / home dell'utente |
 | Nome della macchina nel report | `ETICHETTA` | Nome host (`macchina` se anonimo) |
 | Report anonimo, senza nome host, IP e utente | `ANONIMO` | no |
-| Saltare del tutto ClamAV | `NO_CLAMAV` | no |
+| Saltare del tutto ClamAV (**solo profilo rapido**: con il completo ClamAV è sempre incluso) | `NO_CLAMAV` | no |
 | Rimuovere gli strumenti a fine assessment | `PULISCI` | no |
 | Offrire il download del report dal browser (solo locale) | `CONDIVIDI` | sì (`chiedi`) |
 | Fare le domande **a ogni avvio** | `CHIEDI_SEMPRE` | no (solo la prima volta) |
@@ -253,7 +254,7 @@ Come scegliere il profilo:
 | Profilo | Durata | Cosa controlla | Quando usarlo |
 |---|---|---|---|
 | **rapido** | 5–15 min | Nmap sulle 1000 porte più usate; ClamAV su `/home /root /tmp /var/tmp /dev/shm`, dove di solito finisce il malware | Prima valutazione, assessment ripetuti spesso, verifica dopo una correzione |
-| **completo** | 20–45 min | Nmap su tutte le 65 535 porte; ClamAV anche su `/etc /opt /srv /usr/local` | Valutazione finale, server in produzione, sospetto di compromissione |
+| **completo** | 20–45 min | Nmap su tutte le 65 535 porte; ClamAV **sempre incluso**, anche su `/etc /opt /srv /usr/local` (con poca memoria è più lento) | Valutazione finale, server in produzione, sospetto di compromissione |
 
 Lynis, OpenSCAP/OVAL, aggiornamenti, firewall, chkrootkit e rkhunter girano allo stesso modo in
 entrambi i profili.
@@ -300,8 +301,8 @@ copia vecchia si cancella con `Remove-Item -Recurse -Force $HOME\AO-LRAT` (Power
 |---|---|
 | *(nessuna)* | Prima volta: configurazione guidata. Poi: assessment in locale o sul server, secondo `ao-lrat.conf` |
 | `--rapido` | Profilo rapido (predefinito): Nmap sulle 1000 porte principali, ClamAV su `/home /root /tmp /var/tmp /dev/shm` |
-| `--completo` | Profilo completo: Nmap su tutte le 65 535 porte, ClamAV anche su `/etc /opt /srv /usr/local` |
-| `--no-clamav` | Salta ClamAV |
+| `--completo` | Profilo completo: Nmap su tutte le 65 535 porte, ClamAV sempre incluso e anche su `/etc /opt /srv /usr/local` (ignora `NO_CLAMAV` di `ao-lrat.conf`) |
+| `--no-clamav` | Salta ClamAV (da riga di comando vale anche con `--completo`) |
 | `--remoto <utente>@<server>` | Assessment di un altro computer via SSH; senza argomento usa `SERVER_UTENTE` e `SERVER_INDIRIZZO` di `ao-lrat.conf` |
 | `-p`, `--porta N` | Porta SSH per `--remoto` (default 22) |
 | `--locale` | Assessment di questo computer anche se `ao-lrat.conf` indica `remoto` |
@@ -498,10 +499,10 @@ bash test/esegui-test.sh
 
 I test simulano le distribuzioni (file `os-release` finti), i gestori pacchetti, gli strumenti di
 sicurezza e SSH con piccoli programmi di prova che restituiscono output realistici. Girano in una
-cartella temporanea, **senza root e senza modificare il sistema**, e verificano (44 prove):
+cartella temporanea, **senza root e senza modificare il sistema**, e verificano (46 prove):
 rilevamento di 8 distribuzioni e rifiuto di quelle non supportate, EPEL, report Word/HTML/CSV validi,
 **rischio = impatto × probabilità su ogni riga**, profili rapido e completo, report anonimo,
-configurazione guidata (tutte le domande, risposte salvate, seconda esecuzione senza domande, domande a ogni avvio con `CHIEDI_SEMPRE`, controllo preliminare prima del profilo e ClamAV sconsigliato con poca memoria, permessi 600), modalità remota con verifica
+configurazione guidata (tutte le domande, risposte salvate, seconda esecuzione senza domande, domande a ogni avvio con `CHIEDI_SEMPRE`, controllo preliminare prima del profilo e mostrato una sola volta, ClamAV sconsigliato con poca memoria nel profilo rapido e sempre incluso nel completo, permessi 600), modalità remota con verifica
 SHA-256, **blocco di uno script alterato**, pulizia del server, download dal browser (accesso senza
 codice e tentativi di uscire dalla cartella rifiutati).
 

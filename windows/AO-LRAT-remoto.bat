@@ -79,7 +79,7 @@ set "PROF=!A_PROF!"
 if not defined PROF set "PROF=!CFG_PROFILO!"
 if /i not "!PROF!"=="completo" set "PROF=rapido"
 set "OPZ= --non-interattivo --locale --!PROF!"
-call :si "!CFG_NO_CLAMAV!" && set "A_CLAM=1"
+if /i not "!PROF!"=="completo" call :si "!CFG_NO_CLAMAV!" && set "A_CLAM=1"
 call :si "!CFG_ANONIMO!"   && set "A_ANON=1"
 call :si "!CFG_PULISCI!"   && set "A_PUL=1"
 if defined A_CLAM set "OPZ=!OPZ! --no-clamav"
@@ -160,7 +160,7 @@ if not defined CFG_CARTELLA_RISULTATI_PC set "CFG_CARTELLA_RISULTATI_PC=%CARTELL
 set /p "CFG_CARTELLA_RISULTATI_PC=  Cartella su questo PC per i risultati [!CFG_CARTELLA_RISULTATI_PC!]: "
 set /p "CFG_ETICHETTA=  Nome della macchina nel report, Invio = nome host [!CFG_ETICHETTA!]: "
 call :chiedi_sn CFG_ANONIMO "Report anonimo, senza nome host, IP e utente?"
-call :chiedi_sn CFG_NO_CLAMAV "Saltare del tutto ClamAV?"
+if /i "!CFG_PROFILO!"=="completo" ( set "CFG_NO_CLAMAV=no" & echo   [OK] Profilo completo: ClamAV incluso, firme complete e scansione estesa ) else ( call :chiedi_sn CFG_NO_CLAMAV "Saltare del tutto ClamAV?" )
 call :chiedi_sn CFG_PULISCI "Rimuovere gli strumenti installati a fine assessment?"
 call :chiedi_sn CFG_CHIEDI_SEMPRE "Fare queste domande a ogni avvio? no = le prossime volte parte subito"
 :guidata_salva

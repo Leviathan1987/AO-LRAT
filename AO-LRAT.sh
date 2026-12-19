@@ -13,7 +13,7 @@
 #
 #  Opzioni principali:
 #    --rapido / --completo     profilo della scansione (default: rapido)
-#    --no-clamav               salta ClamAV
+#    --no-clamav               salta ClamAV (anche con --completo, che altrimenti lo include sempre)
 #    --remoto <utente>@<server> [-p porta]   assessment di un altro computer via SSH
 #    --locale                  assessment di questo computer
 #    --configura               rifa' la configurazione guidata
@@ -55,7 +55,7 @@ if (( BASH_VERSINFO[0] < 4 )); then echo "Serve bash 4 o superiore (trovata ${BA
 ARGS_ORIGINALI=("$@")
 CLI_CLAMAV=""; SOLO_INST=0; REINST=0; CLI_PULISCI=""; CLI_OUT=""; REMOTO=""; CLI_PORTA=""
 CLI_ETICHETTA=""; CLI_ANONIMO=""; CONF=""; CLI_LOCALE=0; CONFIGURA=0; NONINT=0
-CLI_PROFILO=""; CLI_CONDIVIDI=""; AZIONE=""
+CLI_PROFILO=""; CLI_CONDIVIDI=""; AZIONE=""; PRELIM_FATTO=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --rapido)             CLI_PROFILO=rapido ;;
@@ -73,6 +73,7 @@ while [[ $# -gt 0 ]]; do
         --configura)          CONFIGURA=1 ;;
         --locale)             CLI_LOCALE=1 ;;
         --non-interattivo)    NONINT=1 ;;
+        --preliminare-fatto)  PRELIM_FATTO=1 ;;
         --remoto)             if [[ -n "${2:-}" && "${2}" != -* ]]; then REMOTO="$2"; shift; else REMOTO="DA_CONFIG"; fi ;;
         -p|--porta)           CLI_PORTA="${2:-}"; shift ;;
         --aggiorna)           AZIONE=aggiorna ;;
@@ -188,19 +189,20 @@ configurazione_guidata() {
         if (( R_LIBERO < 400 )); then
             warn "Spazio libero in /var: ${R_LIBERO} MB, insufficiente anche senza ClamAV (ne servono circa 400): libera spazio prima di avviare"
         elif (( R_LIBERO < serve )); then
-            warn "Spazio libero in /var: ${R_LIBERO} MB: non basta per le firme ClamAV (~1500 MB) -> consigliato saltare ClamAV"
+            warn "Spazio libero in /var: ${R_LIBERO} MB: non basta per le firme ClamAV (~1500 MB) -> profilo rapido senza ClamAV, oppure liberare spazio"
             nc_def=si
         else ok "Spazio libero in /var: ${R_LIBERO} MB"; fi
         if (( R_RAM > 0 && R_RAM < 1800 )); then
-            warn "Memoria: ${R_RAM} MB: ClamAV ne usa circa 1 GB e rallenterebbe molto -> consigliato saltare ClamAV"
+            warn "Memoria: ${R_RAM} MB: ClamAV ne usa circa 1 GB e sara' lento -> con il profilo rapido e' consigliato saltarlo"
             nc_def=si
         else ok "Memoria: ${R_RAM} MB"; fi
         if (( R_RAM >= 1800 && R_LIBERO >= serve )); then
             echo "  -> Risorse sufficienti per entrambi i profili."
         else
-            echo "  -> Nella domanda su ClamAV il valore proposto tiene conto di questi risultati."
+            echo "  -> Con il profilo completo ClamAV viene usato comunque (la scansione richiedera' piu' tempo);"
+            echo "     con il rapido la domanda su ClamAV propone gia' di saltarlo."
         fi
-        CFG_NO_CLAMAV="$nc_def"
+        CFG_NO_CLAMAV="$nc_def"; PRELIM_FATTO=1
     else
         echo
         echo "  Il controllo preliminare (internet, spazio, memoria) verra' fatto sul server, prima di iniziare."
@@ -223,7 +225,11 @@ configurazione_guidata() {
     fi
     chiedi    CFG_ETICHETTA "Nome della macchina nel report (Invio = nome host)" "$CFG_ETICHETTA"
     chiedi_sn CFG_ANONIMO   "Report anonimo (senza nome host, IP e utente)?"     "${CFG_ANONIMO:-no}"
-    chiedi_sn CFG_NO_CLAMAV "Saltare del tutto ClamAV?"                           "${CFG_NO_CLAMAV:-no}"
+    if [[ $CFG_PROFILO == completo ]]; then
+        CFG_NO_CLAMAV=no; ok "Profilo completo: ClamAV incluso (firme complete, scansione estesa)"
+    else
+        chiedi_sn CFG_NO_CLAMAV "Saltare del tutto ClamAV?"                       "${CFG_NO_CLAMAV:-no}"
+    fi
     chiedi_sn CFG_PULISCI   "Rimuovere gli strumenti installati a fine assessment?" "${CFG_PULISCI:-no}"
     if [[ $CFG_MODALITA == locale ]]; then
         local c cd=si; [[ "${CFG_CONDIVIDI:-}" == no ]] && cd=no
@@ -264,10 +270,12 @@ if [[ $CONFIGURA -eq 1 ]] || { [[ $INTERATTIVO -eq 1 && -z "$REMOTO" && $CLI_LOC
 fi
 
 # --- valori effettivi: riga di comando > ao-lrat.conf > default
-DO_CLAMAV=1;  { [[ "$CLI_CLAMAV" == 0 ]] || si "$CFG_NO_CLAMAV"; } && DO_CLAMAV=0
+PROFILO="${CLI_PROFILO:-${CFG_PROFILO:-rapido}}"; [[ $PROFILO == completo ]] || PROFILO=rapido
+DO_CLAMAV=1   # profilo completo: ClamAV sempre incluso, salvo --no-clamav esplicito da riga di comando
+if [[ "$CLI_CLAMAV" == 0 ]]; then DO_CLAMAV=0
+elif [[ $PROFILO == rapido ]] && si "$CFG_NO_CLAMAV"; then DO_CLAMAV=0; fi
 PULISCI=0;    { [[ "$CLI_PULISCI" == 1 ]] || si "$CFG_PULISCI"; } && PULISCI=1
 ANONIMO=0;    { [[ "$CLI_ANONIMO" == 1 ]] || si "$CFG_ANONIMO"; } && ANONIMO=1
-PROFILO="${CLI_PROFILO:-${CFG_PROFILO:-rapido}}"; [[ $PROFILO == completo ]] || PROFILO=rapido
 CONDIVIDI="${CLI_CONDIVIDI:-${CFG_CONDIVIDI:-chiedi}}"
 ETICHETTA="${CLI_ETICHETTA:-$CFG_ETICHETTA}"
 ETICHETTA="${ETICHETTA//[^A-Za-z0-9._-]/-}"                 # solo caratteri sicuri per nomi di file
@@ -364,6 +372,7 @@ if [[ $EUID -ne 0 && -z "${AO_LRAT_TEST_DIR:-}" ]]; then     # AO_LRAT_TEST_*: s
     if command -v sudo >/dev/null && [[ $INTERATTIVO -eq 1 ]]; then
         echo "Servono i privilegi di amministratore: rilancio con sudo (verra' chiesta la password)."
         ARGS_SUDO=(); for x in "${ARGS_ORIGINALI[@]}"; do [[ $x == --configura ]] || ARGS_SUDO+=("$x"); done
+        [[ $PRELIM_FATTO -eq 1 ]] && ARGS_SUDO+=(--preliminare-fatto)
         exec sudo bash "$SELF" --config "$CONF" --locale "${ARGS_SUDO[@]}"
     fi
     fail "Lancia lo script con sudo:  sudo bash AO-LRAT.sh   (oppure da fuori: bash AO-LRAT.sh --remoto <utente>@<server>)"
@@ -468,11 +477,15 @@ MANCANTI=()
 [[ -z "$(lynis_cmd)" ]] && MANCANTI+=("lynis")
 for t in chkrootkit rkhunter clamscan oscap nmap python3 ss curl; do command -v $t >/dev/null || MANCANTI+=("$t"); done
 
-step "Controllo preliminare"
 PROBLEMA=0
 misura_risorse
+# se il controllo e' gia' stato mostrato nella configurazione guidata si stampano solo i problemi bloccanti
+mostra_ok() { [[ $PRELIM_FATTO -eq 1 ]] || ok "$@"; }
+mostra_warn() { [[ $PRELIM_FATTO -eq 1 ]] || warn "$@"; }
+if [[ $PRELIM_FATTO -eq 1 ]]; then step "Controllo preliminare (gia' mostrato all'inizio: si segnalano solo eventuali blocchi)"
+else step "Controllo preliminare"; fi
 if [[ $R_INTERNET -eq 1 ]]; then
-    ok "Internet: raggiungibile"; INTERNET=1
+    mostra_ok "Internet: raggiungibile"; INTERNET=1
 else
     INTERNET=0
     if [[ ${#MANCANTI[@]} -gt 0 ]]; then
@@ -485,13 +498,15 @@ fi
 LIBERO_MB=$R_LIBERO
 SERVE_MB=400; [[ $DO_CLAMAV -eq 1 && ! -d /var/lib/clamav ]] && SERVE_MB=1500
 if (( LIBERO_MB < SERVE_MB )); then
-    fail "Spazio libero insufficiente in /var: ${LIBERO_MB} MB (ne servono circa ${SERVE_MB}). Libera spazio o usa --no-clamav."
+    fail "Spazio libero insufficiente in /var: ${LIBERO_MB} MB (ne servono circa ${SERVE_MB}). Libera spazio o usa il profilo rapido senza ClamAV."
     PROBLEMA=1
-else ok "Spazio libero: ${LIBERO_MB} MB"; fi
+else mostra_ok "Spazio libero: ${LIBERO_MB} MB"; fi
 RAM_MB=$R_RAM
 if [[ $DO_CLAMAV -eq 1 ]] && (( RAM_MB > 0 && RAM_MB < 1800 )); then
-    warn "Memoria: ${RAM_MB} MB. ClamAV ne usa circa 1 GB e potrebbe rallentare molto: valuta --no-clamav"
-else ok "Memoria: ${RAM_MB} MB"; fi
+    if [[ $PROFILO == completo ]]; then mostra_warn "Memoria: ${RAM_MB} MB. ClamAV incluso dal profilo completo: la scansione sara' piu' lenta"
+    else mostra_warn "Memoria: ${RAM_MB} MB. ClamAV ne usa circa 1 GB e potrebbe rallentare molto: valuta --no-clamav"; fi
+else mostra_ok "Memoria: ${RAM_MB} MB"; fi
+[[ $PRELIM_FATTO -eq 1 && $PROBLEMA -eq 0 ]] && ok "Nessun problema bloccante"
 [[ $PROBLEMA -eq 1 ]] && { fail "Controllo preliminare non superato: assessment non avviato."; exit 1; }
 
 
