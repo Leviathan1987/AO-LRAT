@@ -112,7 +112,7 @@ if [[ "$AZIONE" == disinstalla ]]; then
 fi
 
 # --- lettura sicura di ao-lrat.conf: solo righe CHIAVE=valore con chiavi note (nessun codice eseguito)
-CHIAVI="MODALITA SERVER_UTENTE SERVER_INDIRIZZO SERVER_PORTA CARTELLA_OUTPUT_SERVER CARTELLA_RISULTATI_PC ETICHETTA ANONIMO NO_CLAMAV PULISCI PROFILO CONDIVIDI"
+CHIAVI="MODALITA SERVER_UTENTE SERVER_INDIRIZZO SERVER_PORTA CARTELLA_OUTPUT_SERVER CARTELLA_RISULTATI_PC ETICHETTA ANONIMO NO_CLAMAV PULISCI PROFILO CONDIVIDI CHIEDI_SEMPRE"
 for k in $CHIAVI; do printf -v "CFG_$k" '%s' ""; done
 [[ -z "$CONF" ]] && CONF="$DIR_SCRIPT/ao-lrat.conf"
 carica_conf() {
@@ -144,7 +144,8 @@ chiedi_sn() {   # chiedi_sn VARIABILE "domanda" default(si|no)
 configurazione_guidata() {
     echo
     echo "=================================================================="
-    echo "  AO-LRAT - configurazione guidata (si fa una volta sola)"
+    if si "${CFG_CHIEDI_SEMPRE:-no}"; then echo "  AO-LRAT - domande di avvio (Invio = conferma la risposta dell'ultima volta)"
+    else echo "  AO-LRAT - configurazione guidata"; fi
     echo "  Le risposte vengono salvate in: $CONF"
     echo "  Invio = valore tra parentesi quadre. Per rifarla: --configura"
     echo "=================================================================="
@@ -171,7 +172,13 @@ configurazione_guidata() {
     echo
     echo "  Altre impostazioni (Invio = valore tra parentesi quadre):"
     local p pd=1; [[ "${CFG_PROFILO:-}" == completo ]] && pd=2
-    chiedi p "Profilo: 1) rapido (5-15 min)  2) completo (20-45 min)" "$pd"
+    echo "  Profilo di scansione:"
+    echo "    1) rapido   (5-15 min): Nmap sulle 1000 porte piu' usate, ClamAV solo sulle cartelle"
+    echo "                dove di solito finisce il malware (/home /root /tmp /var/tmp /dev/shm)."
+    echo "                Adatto per una prima valutazione o per ripetere l'assessment spesso."
+    echo "    2) completo (20-45 min): Nmap su tutte le 65535 porte, ClamAV anche su /etc /opt /srv"
+    echo "                /usr/local. Adatto per la valutazione finale o un server in produzione."
+    chiedi p "Profilo: 1 rapido, 2 completo" "$pd"
     [[ $p == 2 ]] && CFG_PROFILO="completo" || CFG_PROFILO="rapido"
     if [[ $CFG_MODALITA == remoto ]]; then
         chiedi CFG_CARTELLA_RISULTATI_PC "Cartella su questo PC per i risultati (Invio = predefinita)" "$CFG_CARTELLA_RISULTATI_PC"
@@ -189,6 +196,7 @@ configurazione_guidata() {
     else
         CFG_CONDIVIDI="${CFG_CONDIVIDI:-chiedi}"
     fi
+    chiedi_sn CFG_CHIEDI_SEMPRE "Fare queste domande a ogni avvio? (no = le prossime volte parte subito)" "${CFG_CHIEDI_SEMPRE:-no}"
     ( umask 077
       cat > "$CONF" <<EOF
 # ao-lrat.conf - creato dalla configurazione guidata il $(date '+%d/%m/%Y %H:%M')
@@ -205,14 +213,16 @@ ETICHETTA=$CFG_ETICHETTA
 ANONIMO=$CFG_ANONIMO
 NO_CLAMAV=$CFG_NO_CLAMAV
 PULISCI=$CFG_PULISCI
+CHIEDI_SEMPRE=$CFG_CHIEDI_SEMPRE
 CONDIVIDI=$CFG_CONDIVIDI
 EOF
     ) || { echo "  Impossibile scrivere $CONF (permessi?)"; exit 1; }
     [[ -n "${SUDO_USER:-}" ]] && chown "$SUDO_USER" "$CONF" 2>/dev/null
-    echo -e "\n  ${G}Configurazione salvata.${N} Le prossime volte basta lanciare lo script, senza domande."
+    if si "$CFG_CHIEDI_SEMPRE"; then echo -e "\n  ${G}Configurazione salvata.${N} A ogni avvio le domande ripartiranno con queste risposte."
+    else echo -e "\n  ${G}Configurazione salvata.${N} Le prossime volte basta lanciare lo script, senza domande."; fi
 }
 INTERATTIVO=0; [[ $NONINT -eq 0 && -t 0 && -t 1 && -r /dev/tty ]] && INTERATTIVO=1
-if [[ $CONFIGURA -eq 1 ]] || { [[ $INTERATTIVO -eq 1 && ! -f "$CONF" && -z "$REMOTO" && $CLI_LOCALE -eq 0 && $SOLO_INST -eq 0 ]]; }; then
+if [[ $CONFIGURA -eq 1 ]] || { [[ $INTERATTIVO -eq 1 && -z "$REMOTO" && $CLI_LOCALE -eq 0 && $SOLO_INST -eq 0 ]] && { [[ ! -f "$CONF" ]] || si "$CFG_CHIEDI_SEMPRE"; }; }; then
     [[ $INTERATTIVO -eq 1 ]] || { echo "La configurazione guidata richiede un terminale interattivo."; exit 1; }
     configurazione_guidata
 fi

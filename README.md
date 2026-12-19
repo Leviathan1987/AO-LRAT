@@ -234,8 +234,24 @@ premendo solo Invio si accetta il valore proposto.
 | Saltare del tutto ClamAV | `NO_CLAMAV` | no |
 | Rimuovere gli strumenti a fine assessment | `PULISCI` | no |
 | Offrire il download del report dal browser (solo locale) | `CONDIVIDI` | sì (`chiedi`) |
+| Fare le domande **a ogni avvio** | `CHIEDI_SEMPRE` | no (solo la prima volta) |
 
 Rifacendo la configurazione, i valori predefiniti diventano le risposte date la volta precedente.
+
+Con **`CHIEDI_SEMPRE=si`** le domande vengono riproposte a ogni avvio, già compilate con le risposte
+precedenti: basta Invio per confermarle o si cambia solo quella che serve (utile se si analizzano
+macchine diverse o si alterna tra i due profili). Con `no` (predefinito) dopo la prima volta lo
+script parte subito; le domande si possono comunque rifare con `--configura`.
+
+Come scegliere il profilo:
+
+| Profilo | Durata | Cosa controlla | Quando usarlo |
+|---|---|---|---|
+| **rapido** | 5–15 min | Nmap sulle 1000 porte più usate; ClamAV su `/home /root /tmp /var/tmp /dev/shm`, dove di solito finisce il malware | Prima valutazione, assessment ripetuti spesso, verifica dopo una correzione |
+| **completo** | 20–45 min | Nmap su tutte le 65 535 porte; ClamAV anche su `/etc /opt /srv /usr/local` | Valutazione finale, server in produzione, sospetto di compromissione |
+
+Lynis, OpenSCAP/OVAL, aggiornamenti, firewall, chkrootkit e rkhunter girano allo stesso modo in
+entrambi i profili.
 
 - Per cambiare le risposte: `bash AO-LRAT.sh --configura` (Windows: `windows\AO-LRAT-remoto.bat --configura`).
 - Il file si può anche compilare a mano partendo dal modello commentato `ao-lrat.conf.example`.
@@ -461,10 +477,10 @@ bash test/esegui-test.sh
 
 I test simulano le distribuzioni (file `os-release` finti), i gestori pacchetti, gli strumenti di
 sicurezza e SSH con piccoli programmi di prova che restituiscono output realistici. Girano in una
-cartella temporanea, **senza root e senza modificare il sistema**, e verificano (41 prove):
+cartella temporanea, **senza root e senza modificare il sistema**, e verificano (42 prove):
 rilevamento di 8 distribuzioni e rifiuto di quelle non supportate, EPEL, report Word/HTML/CSV validi,
 **rischio = impatto × probabilità su ogni riga**, profili rapido e completo, report anonimo,
-configurazione guidata (tutte le domande, risposte salvate, seconda esecuzione senza domande, permessi 600), modalità remota con verifica
+configurazione guidata (tutte le domande, risposte salvate, seconda esecuzione senza domande, domande a ogni avvio con `CHIEDI_SEMPRE`, permessi 600), modalità remota con verifica
 SHA-256, **blocco di uno script alterato**, pulizia del server, download dal browser (accesso senza
 codice e tentativi di uscire dalla cartella rifiutati).
 

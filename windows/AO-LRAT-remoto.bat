@@ -30,7 +30,7 @@ set "CONF_NUOVO=%CARTELLA%ao-lrat.conf"
 if exist "%CARTELLA%..\AO-LRAT.sh" set "CONF_NUOVO=%CARTELLA%..\ao-lrat.conf"
 
 REM --- lettura di ao-lrat.conf (righe CHIAVE=valore, # = commento) -----
-for %%K in (MODALITA SERVER_UTENTE SERVER_INDIRIZZO SERVER_PORTA CARTELLA_OUTPUT_SERVER CARTELLA_RISULTATI_PC ETICHETTA ANONIMO NO_CLAMAV PULISCI PROFILO CONDIVIDI) do set "CFG_%%K="
+for %%K in (MODALITA SERVER_UTENTE SERVER_INDIRIZZO SERVER_PORTA CARTELLA_OUTPUT_SERVER CARTELLA_RISULTATI_PC ETICHETTA ANONIMO NO_CLAMAV PULISCI PROFILO CONDIVIDI CHIEDI_SEMPRE) do set "CFG_%%K="
 if defined CONF (
     for /f "usebackq eol=# tokens=1,* delims==" %%A in ("%CONF%") do (
         set "K=%%A" & set "K=!K: =!"
@@ -65,6 +65,7 @@ set "SERVER_OK="
 if defined CFG_SERVER_UTENTE if defined CFG_SERVER_INDIRIZZO set "SERVER_OK=1"
 if defined A_CONF call :guidata || goto errore
 if not defined A_CONF if not defined DEST if not defined SERVER_OK call :guidata || goto errore
+if not defined A_CONF if not defined DEST if defined SERVER_OK if /i "!CFG_CHIEDI_SEMPRE!"=="si" call :guidata || goto errore
 
 REM --- server: argomento, altrimenti ao-lrat.conf ------------------------
 if not defined DEST if defined CFG_SERVER_UTENTE if defined CFG_SERVER_INDIRIZZO set "DEST=!CFG_SERVER_UTENTE!@!CFG_SERVER_INDIRIZZO!"
@@ -131,7 +132,7 @@ exit /b 0
 :guidata
 echo.
 echo ==================================================================
-echo   AO-LRAT - configurazione guidata, si fa una volta sola
+echo   AO-LRAT - configurazione guidata
 echo   Le risposte vengono salvate in: !CONF_NUOVO!
 echo   Invio = valore tra parentesi quadre. Per rifarla: --configura
 echo ==================================================================
@@ -144,7 +145,13 @@ if not defined CFG_SERVER_INDIRIZZO ( echo [ERRORE] Indirizzo obbligatorio: conf
 echo.
 echo   Altre impostazioni, Invio = valore tra parentesi quadre:
 set "PD=1" & if /i "!CFG_PROFILO!"=="completo" set "PD=2"
-set "R=" & set /p "R=  Profilo: 1 = rapido 5-15 min, 2 = completo 20-45 min [!PD!]: "
+echo   Profilo di scansione:
+echo     1 rapido   5-15 min: Nmap sulle 1000 porte piu' usate, ClamAV solo sulle cartelle
+echo                dove di solito finisce il malware: /home /root /tmp /var/tmp /dev/shm.
+echo                Adatto per una prima valutazione o per ripetere l'assessment spesso.
+echo     2 completo 20-45 min: Nmap su tutte le 65535 porte, ClamAV anche su /etc /opt /srv
+echo                /usr/local. Adatto per la valutazione finale o un server in produzione.
+set "R=" & set /p "R=  Profilo: 1 rapido, 2 completo [!PD!]: "
 if not defined R set "R=!PD!"
 if "!R!"=="2" ( set "CFG_PROFILO=completo" ) else ( set "CFG_PROFILO=rapido" )
 if not defined CFG_CARTELLA_RISULTATI_PC set "CFG_CARTELLA_RISULTATI_PC=%CARTELLA%risultati"
@@ -153,6 +160,7 @@ set /p "CFG_ETICHETTA=  Nome della macchina nel report, Invio = nome host [!CFG_
 call :chiedi_sn CFG_ANONIMO "Report anonimo, senza nome host, IP e utente?"
 call :chiedi_sn CFG_NO_CLAMAV "Saltare del tutto ClamAV?"
 call :chiedi_sn CFG_PULISCI "Rimuovere gli strumenti installati a fine assessment?"
+call :chiedi_sn CFG_CHIEDI_SEMPRE "Fare queste domande a ogni avvio? no = le prossime volte parte subito"
 :guidata_salva
 > "!CONF_NUOVO!" (
     echo # ao-lrat.conf - creato dalla configurazione guidata di AO-LRAT-remoto.bat
@@ -168,10 +176,11 @@ call :chiedi_sn CFG_PULISCI "Rimuovere gli strumenti installati a fine assessmen
     echo ANONIMO=!CFG_ANONIMO!
     echo NO_CLAMAV=!CFG_NO_CLAMAV!
     echo PULISCI=!CFG_PULISCI!
+    echo CHIEDI_SEMPRE=!CFG_CHIEDI_SEMPRE!
 ) || ( echo [ERRORE] Impossibile scrivere !CONF_NUOVO! & exit /b 1 )
 set "CONF=!CONF_NUOVO!"
 echo.
-echo   Configurazione salvata. Le prossime volte basta lanciare AO-LRAT-remoto.bat
+if /i "!CFG_CHIEDI_SEMPRE!"=="si" ( echo   Configurazione salvata. A ogni avvio le domande ripartiranno con queste risposte. ) else ( echo   Configurazione salvata. Le prossime volte basta lanciare AO-LRAT-remoto.bat )
 exit /b 0
 
 
