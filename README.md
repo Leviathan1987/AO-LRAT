@@ -1,58 +1,67 @@
 # AO-LRAT — AO Linux Risk Assessment Tool
 
 `AO-LRAT.sh` esegue in automatico un **risk assessment di una macchina Linux**. Raccoglie dati da
-più fonti (strumenti di terze parti e controlli di sistema), assegna a ogni problema rilevato un
-**impatto** e una **probabilità** e calcola
+più fonti (strumenti di terze parti e controlli di sistema), assegna a ogni problema un **impatto** e
+una **probabilità** e calcola
 
 > **RISCHIO = IMPATTO × PROBABILITÀ**   (scale 1–5, rischio 1–25)
 
 Il risultato è una **tabella dei rischi ordinata**, mostrata a schermo e salvata in un **report a
-semaforo** (HTML, con spiegazioni in linguaggio semplice), in un **report Word (.docx)** e in **CSV**.
-
-L'assessment si lancia **dentro la macchina** oppure **da fuori**: lo script entra da solo nel server
-via SSH, verifica di essere integro (SHA-256), esegue l'analisi, riporta i risultati sul PC e ripulisce
-il server. La prima volta fa poche domande (configurazione guidata); poi parte con un solo comando.
+semaforo** (HTML, con spiegazioni semplici), in un **report Word** e in **CSV**. L'assessment si lancia
+**dentro la macchina** oppure **da fuori**: lo script entra da solo nel server via SSH, verifica di essere
+integro (SHA-256), esegue l'analisi, riporta i risultati sul PC e ripulisce il server.
 
 | Tabella dei rischi a schermo | Report a semaforo (HTML) |
 |---|---|
 | ![Tabella dei rischi nel terminale](docs/screenshot-terminale.png) | ![Report a semaforo](docs/screenshot-report.png) |
 
-*Le immagini e i file in `esempi/` sono generati con i dati simulati dei test (sezione 10), non provengono da una macchina reale.*
+*Immagini e file in `esempi/` generati con i dati simulati dei test.*
 
-## Avvio rapido
+---
 
-Prerequisiti: `git` sulla macchina da cui si lancia; per l'uso da fuori, server SSH attivo sulla
-macchina da analizzare (dettagli nella sezione 3).
+## ⚡ Tutto con un solo comando
 
-| Dove si lancia | Comandi | Prima domanda |
-|---|---|---|
-| **Dentro** la macchina da analizzare (Linux) | `git clone https://github.com/Leviathan1987/AO-LRAT.git`<br>`cd AO-LRAT`<br>`bash AO-LRAT.sh` | **1** (questo computer) |
-| **Da fuori**, da un PC Linux, macOS o WSL | `git clone https://github.com/Leviathan1987/AO-LRAT.git`<br>`cd AO-LRAT`<br>`bash AO-LRAT.sh` | **2**, poi utente e indirizzo del server |
-| **Da fuori**, da un PC Windows (PowerShell) | `git clone https://github.com/Leviathan1987/AO-LRAT.git`<br>`cd AO-LRAT`<br>`windows\AO-LRAT-remoto.bat` | Utente e indirizzo del server |
+Copiare **una riga** nel terminale e premere Invio: scarica AO-LRAT, entra nella cartella e avvia
+l'assessment. Serve solo `git` (sezione 2).
 
-Alle altre domande basta **Invio** (valori consigliati). Alla fine: tabella dei rischi a schermo e
-report a semaforo `report.html` (sezione 7).
+**Dentro la macchina da analizzare** (Linux) — alla prima domanda rispondere **1**, poi Invio a tutto:
+
+```bash
+git clone https://github.com/Leviathan1987/AO-LRAT.git && cd AO-LRAT && bash AO-LRAT.sh
+```
+
+**Da fuori, da un PC Linux, macOS o WSL** — rispondere **2**, poi utente e indirizzo del server:
+
+```bash
+git clone https://github.com/Leviathan1987/AO-LRAT.git && cd AO-LRAT && bash AO-LRAT.sh
+```
+
+**Da fuori, da un PC Windows** (PowerShell) — inserire utente e indirizzo del server:
+
+```powershell
+git clone https://github.com/Leviathan1987/AO-LRAT.git; cd AO-LRAT; windows\AO-LRAT-remoto.bat
+```
+
+Le volte successive, dalla cartella `AO-LRAT`: `bash AO-LRAT.sh` (Windows: `windows\AO-LRAT-remoto.bat`).
+Per saltare le domande da fuori: `bash AO-LRAT.sh --remoto <utente>@<indirizzo-server>`.
 
 ---
 
 ## Indice
 
-- [Avvio rapido](#avvio-rapido)
 1. [Fonti integrate](#1-fonti-integrate)
 2. [Requisiti](#2-requisiti)
-3. [Installazione e avvio (passo passo)](#3-installazione-e-avvio-passo-passo)
-4. [Opzioni](#4-opzioni)
-5. [Provare il sistema nella sua interezza](#5-provare-il-sistema-nella-sua-interezza)
-6. [Modello di rischio](#6-modello-di-rischio)
-7. [Output](#7-output)
-8. [Consultare e recuperare i risultati](#8-consultare-e-recuperare-i-risultati)
-9. [Considerazioni di sicurezza](#9-considerazioni-di-sicurezza)
-10. [Test automatici ed esempi](#10-test-automatici-ed-esempi)
-11. [Struttura del repository e funzionamento](#11-struttura-del-repository-e-funzionamento)
-12. [Problemi comuni](#12-problemi-comuni)
-13. [Limiti noti](#13-limiti-noti)
-14. [Sviluppi futuri](#14-sviluppi-futuri)
-15. [Riferimenti](#15-riferimenti)
+3. [Installazione e avvio passo passo](#3-installazione-e-avvio-passo-passo)
+4. [Modello di rischio](#4-modello-di-rischio)
+5. [Output e recupero dei risultati](#5-output-e-recupero-dei-risultati)
+6. [Considerazioni di sicurezza](#6-considerazioni-di-sicurezza)
+7. [Provare il sistema](#7-provare-il-sistema)
+8. [Limiti noti](#8-limiti-noti)
+9. [Sviluppi futuri](#9-sviluppi-futuri)
+10. [Riferimenti](#10-riferimenti)
+
+Opzioni complete, file di configurazione, copia con `scp`, laboratorio, test e **problemi comuni** sono
+nella **[guida di consultazione](docs/GUIDA.md)**.
 
 ---
 
@@ -78,20 +87,20 @@ rkhunter.
 
 ## 2. Requisiti
 
-### Macchina da analizzare
+**Macchina da analizzare**
 
 | Requisito | Dettagli |
 |---|---|
-| Sistema operativo | Linux con `/etc/os-release` (vedi tabella sotto) |
-| Shell | `bash` (su Alpine va installata prima: `apk add bash`) |
-| Privilegi | Utente **root** o utente con **sudo** (senza `sudo` davanti lo script si rilancia da solo con `sudo`) |
-| Rete | Accesso a **internet** (repository dei pacchetti, GitHub per Lynis, server OVAL del vendor, firme ClamAV). Servono DNS funzionante e, se presente, proxy configurato per il gestore pacchetti |
-| Spazio su disco | Circa **1,5 GB** libero in `/var` alla prima esecuzione (database ClamAV ~300 MB, definizioni OVAL, pacchetti); il controllo preliminare lo verifica |
-| RAM | **2 GB** consigliati (ClamAV carica le firme in memoria); con meno il controllo preliminare avvisa e conviene `--no-clamav` |
-| Servizi attivi | Solo per l'uso **da fuori**: server SSH attivo (`openssh-server`, servizio `ssh`/`sshd`) |
+| Sistema | Linux con `/etc/os-release` (tabella sotto); `bash` (su Alpine: `apk add bash`) |
+| Privilegi | Utente **root** o con **sudo** (senza `sudo` lo script si rilancia da solo con `sudo`) |
+| Rete | **Internet** per pacchetti, Lynis (GitHub), definizioni OVAL, firme ClamAV |
+| Disco / RAM | ~**1,5 GB** liberi in `/var` alla prima esecuzione; **2 GB** di RAM consigliati per ClamAV (il controllo preliminare li verifica) |
+| Servizi attivi | Solo per l'uso **da fuori**: server SSH (`openssh-server`, servizio `ssh`/`sshd`) |
 
-Le **dipendenze vengono installate automaticamente** dallo script con il gestore pacchetti della
-distribuzione:
+Le **dipendenze vengono installate automaticamente**, solo se mancano: `chkrootkit`, `rkhunter`,
+`clamav`, `openscap`, `nmap` e strumenti di base (`curl`, `iproute2`, `python3`…). **Lynis** viene
+scaricato da GitHub in `/opt/ao-lrat` ed eseguito da lì. Nessuna libreria esterna: i report sono
+generati con la sola libreria standard di Python.
 
 | Famiglia | Distribuzioni | Gestore | OVAL usato | Note |
 |---|---|---|---|---|
@@ -101,37 +110,27 @@ distribuzione:
 | Arch | Arch, Manjaro… | `pacman` | — | chkrootkit e OpenSCAP non sono nei repository ufficiali (solo AUR): saltati |
 | Alpine | Alpine | `apk` | — | Supporto parziale |
 
-Pacchetti installati (solo se mancano): `chkrootkit`, `rkhunter`, `clamav` (+ `freshclam`), `openscap-scanner`/`openscap-utils`,
-`nmap` e strumenti di base (`curl`, `tar`, `gzip`, `bzip2`, `iproute2`, `python3`). Non servono pandoc né
-librerie Python: i report Word e HTML sono generati con la sola libreria standard.
-**Lynis** non viene installato: l'ultima versione viene scaricata da GitHub in `/opt/ao-lrat/lynis` ed
-eseguita da lì.
-
-### PC dell'operatore (solo per l'uso da fuori)
+**PC dell'operatore** (solo per l'uso da fuori)
 
 | Sistema | Cosa serve |
 |---|---|
-| Linux / macOS / WSL | `git`, `bash` 4+, `ssh`, `scp`, `sha256sum`/`shasum` (di solito già presenti) |
-| Windows | **Git per Windows** (per `git clone`), **client OpenSSH** (già incluso in Windows 10/11; altrimenti Impostazioni → App → Funzionalità facoltative → *Client OpenSSH*) `certutil` (incluso in Windows) e il lanciatore `windows/AO-LRAT-remoto.bat` del repository |
+| Linux / macOS / WSL | `git`, `bash` 4+, `ssh`, `scp`, `sha256sum` o `shasum` (di solito già presenti) |
+| Windows 10/11 | **Git per Windows** (`winget install --id Git.Git -e`, poi riaprire il terminale) e **client OpenSSH** (già incluso; altrimenti Impostazioni → App → Funzionalità facoltative) |
 
-Dati da inserire (una sola volta, nella configurazione guidata): **utente e indirizzo del server**,
-porta SSH se diversa da 22. A ogni esecuzione: **password SSH** (o chiave) e **password sudo**.
+**Dati da inserire**: utente e indirizzo del server, porta SSH se diversa da 22 (configurazione
+guidata); a ogni esecuzione **password SSH** e **password sudo**. Nessuna password viene salvata.
 
 ---
 
-## 3. Installazione e avvio (passo passo)
+## 3. Installazione e avvio passo passo
+
+Nei comandi `<utente>`, `<indirizzo-server>` e `<nome>` sono segnaposto da sostituire.
 
 ### 3.1 Preparare la macchina da analizzare
 
-1. Verificare di avere un utente con **sudo** e l'accesso a **internet**:
-   ```bash
-   sudo -v && ping -c1 github.com
-   ```
-2. Annotare l'**indirizzo IP** della macchina (serve per l'uso da fuori e per scaricare il report dal browser):
-   ```bash
-   ip -br a
-   ```
-3. Solo per l'**uso da fuori**: installare e avviare il server SSH.
+1. Verificare sudo e internet: `sudo -v && ping -c1 github.com`
+2. Annotare l'indirizzo IP: `ip -br a`
+3. Solo per l'uso **da fuori**, attivare SSH:
 
    | Famiglia | Comandi |
    |---|---|
@@ -140,13 +139,11 @@ porta SSH se diversa da 22. A ogni esecuzione: **password SSH** (o chiave) e **p
    | openSUSE / SLES | `sudo zypper install -y openssh && sudo systemctl enable --now sshd` |
    | Arch | `sudo pacman -S --noconfirm openssh && sudo systemctl enable --now sshd` |
 
-   Se è attivo un firewall, aprire SSH: `sudo ufw allow OpenSSH` (Ubuntu) oppure
-   `sudo firewall-cmd --add-service=ssh --permanent && sudo firewall-cmd --reload` (RHEL/SUSE).
-   Se SSH viene attivato solo per l'assessment, va disattivato alla fine (sezione 9).
+   Con un firewall attivo: `sudo ufw allow OpenSSH` (Ubuntu) oppure
+   `sudo firewall-cmd --add-service=ssh --permanent && sudo firewall-cmd --reload`.
+4. Su una VM: fare uno **snapshot** prima del primo assessment.
 
-4. Consigliato su una VM: fare uno **snapshot** prima del primo assessment (sezione 5).
-
-### 3.2 Metodo A – dentro la macchina, con git clone
+### 3.2 Dentro la macchina
 
 ```bash
 git clone https://github.com/Leviathan1987/AO-LRAT.git
@@ -154,92 +151,50 @@ cd AO-LRAT
 bash AO-LRAT.sh
 ```
 
-Se `git` non è installato: `sudo apt install -y git` (Debian/Ubuntu), `sudo dnf install -y git`
-(RHEL/Fedora), `sudo zypper install -y git` (SUSE), `sudo pacman -S git` (Arch).
+Se manca `git`: `sudo apt install -y git` (o `dnf`, `zypper`, `pacman`). Alla prima domanda
+rispondere **1**; lo script si rilancia con `sudo`, controlla rete, spazio e memoria, installa ciò che
+manca ed esegue l'assessment. A fine analisi propone di **scaricare il report dal browser** del PC.
 
-Alla prima esecuzione parte la **configurazione guidata** (punto 3.5): ogni domanda ha un valore
-predefinito, quindi per questo metodo basta premere **Invio** a ciascuna. Lo script si rilancia
-da solo con `sudo` (chiede la password), controlla rete, spazio e memoria, installa ciò che manca ed
-esegue l'assessment. Le volte successive basta `bash AO-LRAT.sh` dalla cartella `AO-LRAT`
-(per aggiornare prima: `git pull`).
+### 3.3 Da fuori (Linux, macOS, WSL o Windows)
 
-### 3.3 Metodo B – da fuori, con Linux, macOS o WSL
+| PC | Comandi |
+|---|---|
+| Linux / macOS / WSL | `git clone https://github.com/Leviathan1987/AO-LRAT.git` · `cd AO-LRAT` · `bash AO-LRAT.sh` → rispondere **2** |
+| Windows (PowerShell) | `git clone https://github.com/Leviathan1987/AO-LRAT.git` · `cd AO-LRAT` · `windows\AO-LRAT-remoto.bat` |
 
-Sul **PC dell'operatore** (non sul server):
+Dopo utente, indirizzo e porta del server, lo script (o il lanciatore Windows):
 
-```bash
-git clone https://github.com/Leviathan1987/AO-LRAT.git
-cd AO-LRAT
-bash AO-LRAT.sh
-```
+1. apre **una sola connessione SSH** (password SSH chiesta una volta);
+2. copia sé stesso in `/tmp` sul server e ne **confronta l'impronta SHA-256** con quella del PC;
+3. solo se coincide lo esegue con `sudo` (password sudo);
+4. riporta i risultati sul PC — `risultati/` (Linux) o `windows\risultati\` — e **cancella dal server**
+   `/tmp/AO-LRAT.sh` e i file temporanei;
+5. apre il **report a semaforo** nel browser.
 
-Alla prima esecuzione rispondere **2** (un altro computer) e inserire utente, indirizzo e porta del
-server; le volte successive basta `bash AO-LRAT.sh`. In alternativa, senza configurazione:
-`bash AO-LRAT.sh --remoto <utente>@<indirizzo-server>`.
+Il lanciatore Windows usa **solo lo script del repository clonato**: non scarica codice da internet.
 
-Lo script usa una sola connessione SSH (la password SSH viene chiesta una volta), copia sé stesso in
-`/tmp` sul server, **confronta l'impronta SHA-256** con quella del PC e solo se coincide lo esegue con
-`sudo` (viene chiesta la password sudo). Alla fine scarica i risultati, **cancella `/tmp/AO-LRAT.sh`**
-dal server e indica il report a semaforo da aprire. Cartella dei risultati: `./risultati/` dentro il
-repository clonato (oppure `~/AO-LRAT-risultati`, o quella scelta nella configurazione).
+### 3.4 Configurazione guidata
 
-### 3.4 Metodo C – da fuori, con Windows
+Il repository non contiene dati di nessun utente: alla prima esecuzione lo script fa alcune domande,
+salva le risposte in `ao-lrat.conf` (permessi `600`, **escluso da git**) e parte. Ogni domanda ha un
+valore predefinito: **Invio** lo accetta.
 
-Requisiti sul PC: **Git per Windows** (`winget install --id Git.Git -e`, oppure da
-<https://git-scm.com/download/win>) e il **client OpenSSH**, già presente in Windows 10/11.
+| Domanda | Invio = |
+|---|---|
+| Quale computer analizzare: **1** questo, **2** un altro via SSH | 1 |
+| Utente, indirizzo e porta SSH del server (solo con 2) | obbligatori, porta 22 |
+| Profilo: **1** rapido, **2** completo (tabella sotto) | rapido |
+| Cartella dei risultati · nome della macchina nel report | predefinita · nome host |
+| Report anonimo (senza nome host, IP e utente) | no |
+| Saltare ClamAV (solo profilo rapido) | no |
+| Rimuovere gli strumenti a fine assessment | no |
+| Offrire il download del report dal browser (solo locale) | sì |
+| Fare queste domande **a ogni avvio** | sì |
 
-In PowerShell o nel Prompt dei comandi:
-
-```
-git clone https://github.com/Leviathan1987/AO-LRAT.git
-cd AO-LRAT
-windows\AO-LRAT-remoto.bat
-```
-
-Alla prima esecuzione il lanciatore chiede utente, indirizzo e porta del server e le altre
-impostazioni (Invio = valore predefinito), poi parte; le volte successive basta rilanciarlo (anche con doppio
-clic). Usa **lo script del repository clonato**, ne verifica l'impronta SHA-256 sul server prima di
-eseguirlo, porta i risultati in `windows\risultati\`, ripulisce il server e apre il **report a
-semaforo** nel browser. In alternativa, senza configurazione:
-`windows\AO-LRAT-remoto.bat <utente>@<indirizzo-server> -p 2222 --completo --no-clamav --anonimo`.
-
-### 3.5 Configurazione guidata
-
-Nel repository non ci sono dati di nessun utente. **Alla prima esecuzione** lo script (o il
-lanciatore Windows) fa poche domande, salva le risposte in `ao-lrat.conf` accanto allo script e avvia
-subito l'assessment. Dalle volte successive le domande ricompaiono **già compilate** con le risposte date (basta Invio); chi preferisce che lo script parta subito risponde **n** all'ultima domanda.
-
-In modalità locale, subito dopo la scelta del computer, viene eseguito il **controllo preliminare**
-(internet, spazio libero in `/var`, memoria), **una volta sola**: dopo il passaggio a sudo vengono
-segnalati solo eventuali problemi bloccanti. Se memoria o spazio non bastano per ClamAV, con il
-profilo rapido la domanda "Saltare ClamAV?" propone già **sì**. In modalità remota il controllo viene
-fatto sul server, prima dell'installazione.
-
-Le domande sono sempre tutte mostrate, ciascuna con il suo valore predefinito tra parentesi quadre:
-premendo solo Invio si accetta il valore proposto.
-
-| Domanda | Chiave salvata | Default (Invio) |
-|---|---|---|
-| Quale computer analizzare: **1** = quello su cui si sta scrivendo (si sceglie dentro il server/VM), **2** = un altro computer via SSH (si sceglie dal proprio PC) | `MODALITA` | 1 (`locale`) |
-| Utente SSH, indirizzo e porta del server (solo se 2) | `SERVER_UTENTE`, `SERVER_INDIRIZZO`, `SERVER_PORTA` | — obbligatori, porta 22 |
-| Profilo: 1 rapido, 2 completo | `PROFILO` | `rapido` |
-| Cartella dei risultati (sul PC se remoto, sulla macchina se locale) | `CARTELLA_RISULTATI_PC` / `CARTELLA_OUTPUT_SERVER` | `./risultati` (o `~/AO-LRAT-risultati`) / home dell'utente |
-| Nome della macchina nel report | `ETICHETTA` | Nome host (`macchina` se anonimo) |
-| Report anonimo, senza nome host, IP e utente | `ANONIMO` | no |
-| Saltare del tutto ClamAV (**solo profilo rapido**: con il completo ClamAV è sempre incluso) | `NO_CLAMAV` | no |
-| Rimuovere gli strumenti a fine assessment | `PULISCI` | no |
-| Offrire il download del report dal browser (solo locale) | `CONDIVIDI` | sì (`chiedi`) |
-| Fare le domande **a ogni avvio** | `CHIEDI_SEMPRE` | sì |
-
-Rifacendo la configurazione, i valori predefiniti diventano le risposte date la volta precedente.
-
-Con **`CHIEDI_SEMPRE=si`** (predefinito) le domande vengono riproposte a ogni avvio, già compilate
-con le risposte precedenti: basta Invio per confermarle o si cambia solo quella che serve (utile se si
-analizzano macchine diverse o si alterna tra i due profili). Rispondendo **n** all'ultima domanda,
-dalle volte successive lo script parte subito; le domande si possono comunque rifare con
-`--configura` (e lì rimettere **s**).
-
-Come scegliere il profilo:
+In locale, prima della scelta del profilo, viene mostrato il **controllo preliminare** (internet,
+spazio, memoria): con poca memoria o poco spazio il profilo rapido propone già di saltare ClamAV.
+Con l'ultima domanda a **sì** le domande ricompaiono a ogni avvio già compilate; con **n** lo script
+parte subito e le domande si rifanno con `--configura`.
 
 | Profilo | Durata | Cosa controlla | Quando usarlo |
 |---|---|---|---|
@@ -247,105 +202,24 @@ Come scegliere il profilo:
 | **completo** | 20–45 min | Nmap su tutte le 65 535 porte; ClamAV **sempre incluso**, anche su `/etc /opt /srv /usr/local` (con poca memoria è più lento) | Valutazione finale, server in produzione, sospetto di compromissione |
 
 Lynis, OpenSCAP/OVAL, aggiornamenti, firewall, chkrootkit e rkhunter girano allo stesso modo in
-entrambi i profili.
+entrambi i profili. Durata della prima esecuzione: 3–10 minuti in più per l'installazione.
 
-- Per cambiare le risposte: `bash AO-LRAT.sh --configura` (Windows: `windows\AO-LRAT-remoto.bat --configura`).
-- Il file si può anche compilare a mano partendo dal modello commentato `ao-lrat.conf.example`.
-- `ao-lrat.conf` è **escluso da git** e creato con permessi `600`: i dati personali non finiscono nel
-  repository. Viene letto in modo sicuro (solo chiavi note, nessun codice eseguito).
-- Le opzioni da riga di comando (sezione 4) prevalgono sempre sul file.
-- Nei comandi di questo README `<utente>`, `<indirizzo-server>` e `<nome>` sono segnaposto da
-  sostituire con i propri valori.
+### 3.5 Aggiornare, ripartire da zero, rimuovere
 
-### 3.6 Aggiornare, ripartire da zero, rimuovere
-
-| Obiettivo | Comandi (sulla macchina dove si trova la cartella `AO-LRAT`) | Note |
-|---|---|---|
-| **Controllare la versione** | `bash AO-LRAT.sh --versione` | Deve corrispondere all'ultima versione del repository |
-| **Aggiornare** mantenendo le risposte | `cd ~/AO-LRAT && git pull` | `ao-lrat.conf` è escluso da git: le risposte date restano |
-| **Rifare solo le domande** | `bash AO-LRAT.sh --configura` | — |
-| **Ripartire da zero** (copia nuova, nessuna risposta salvata) | `cd ~ && rm -rf ~/AO-LRAT && git clone https://github.com/Leviathan1987/AO-LRAT.git` | Necessario se la cartella è stata clonata con una versione vecchia: `git clone` **non** sovrascrive una cartella esistente |
-| **Cancellare i risultati** degli assessment | `rm -rf ~/AO-LRAT-<nome>-*` (e, sul PC, `risultati/` o `windows\risultati\`) | I report descrivono le debolezze della macchina: eliminarli quando non servono più |
-| **Rimuovere gli strumenti** installati | `sudo bash AO-LRAT.sh --pulisci` | Toglie i pacchetti aggiunti dallo script e `/opt/ao-lrat`; in alternativa ripristinare lo snapshot |
-
-`<nome>` è il nome della macchina usato nel report (nome host o etichetta scelta). Su Windows la
-copia vecchia si cancella con `Remove-Item -Recurse -Force $HOME\AO-LRAT` (PowerShell) prima del nuovo
-`git clone`.
-
-### 3.7 Cosa aspettarsi
-
-| Fase | Cosa succede | Durata tipica |
-|---|---|---|
-| Controllo preliminare | Verifica internet, spazio libero in `/var`, memoria (in locale già durante la configurazione guidata, prima della scelta del profilo); spiega cosa manca e si ferma solo se l'assessment non potrebbe riuscire | secondi |
-| Installazione (solo la prima volta) | Pacchetti mancanti, EPEL su RHEL e derivate, Lynis da GitHub, baseline rkhunter | 3–10 min |
-| Aggiornamento dati | Firme ClamAV, database rkhunter, definizioni OVAL: **solo se più vecchi di un giorno** | 0–5 min |
-| `[1/8]` … `[8/8]` | Le otto fasi dell'assessment, ciascuna con tempo trascorso e durata tipica | **5–15 min** (rapido), **20–45 min** (completo) |
-| Fine | Riepilogo e tabella dei rischi a schermo, percorso dei report; in locale proposta di scaricarli dal browser | — |
-
----
-
-## 4. Opzioni
-
-| Opzione | Effetto |
+| Obiettivo | Comando |
 |---|---|
-| *(nessuna)* | Prima volta: configurazione guidata. Poi: assessment in locale o sul server, secondo `ao-lrat.conf` |
-| `--rapido` | Profilo rapido (predefinito): Nmap sulle 1000 porte principali, ClamAV su `/home /root /tmp /var/tmp /dev/shm` |
-| `--completo` | Profilo completo: Nmap su tutte le 65 535 porte, ClamAV sempre incluso e anche su `/etc /opt /srv /usr/local` (ignora `NO_CLAMAV` di `ao-lrat.conf`) |
-| `--no-clamav` | Salta ClamAV (da riga di comando vale anche con `--completo`) |
-| `--remoto <utente>@<server>` | Assessment di un altro computer via SSH; senza argomento usa `SERVER_UTENTE` e `SERVER_INDIRIZZO` di `ao-lrat.conf` |
-| `-p`, `--porta N` | Porta SSH per `--remoto` (default 22) |
-| `--locale` | Assessment di questo computer anche se `ao-lrat.conf` indica `remoto` |
-| `--configura` | Rifà la configurazione guidata |
-| `--condividi` / `--no-condividi` | A fine assessment locale avvia / non propone il download del report dal browser |
-| `--etichetta NOME` | Usa `NOME` al posto del nome host in cartelle, file e report |
-| `--anonimo` | Report senza nome host, indirizzi IP e utente |
-| `--output /cartella` | Cartella dei risultati sul computer analizzato (es. `/media/sf_condivisa` di VirtualBox) |
-| `--pulisci` | A fine assessment **rimuove i pacchetti installati dallo script** e `/opt/ao-lrat` |
-| `--solo-installazione` | Installa gli strumenti e si ferma |
-| `--reinstalla` | Ripete l'installazione anche se gli strumenti ci sono già |
-| `--aggiorna` | Aggiorna la copia clonata all'ultima versione (`git pull`) |
-| `--config FILE` | Usa un file di configurazione diverso da `ao-lrat.conf` |
-| `--non-interattivo` | Nessuna domanda e nessun file di configurazione letto (automazioni; usato dallo script stesso sul server remoto) |
-| `--versione`, `--help` | Versione e istruzioni |
+| Versione installata | `bash AO-LRAT.sh --versione` |
+| Aggiornare (le risposte restano) | `cd ~/AO-LRAT && git pull` |
+| Ripartire da zero | `cd ~ && rm -rf ~/AO-LRAT && git clone https://github.com/Leviathan1987/AO-LRAT.git` (Windows: `Remove-Item -Recurse -Force $HOME\AO-LRAT`) |
+| Cancellare i risultati | `rm -rf ~/AO-LRAT-<nome>-*` (sul PC: `risultati/` o `windows\risultati\`) |
+| Rimuovere gli strumenti installati | `sudo bash AO-LRAT.sh --pulisci` (oppure ripristinare lo snapshot) |
+
+`git clone` non sovrascrive una cartella esistente: se l'output non corrisponde a questo README,
+ripartire da zero.
 
 ---
 
-## 5. Provare il sistema nella sua interezza
-
-Ambiente consigliato (quello usato per lo sviluppo):
-
-| Elemento | Configurazione |
-|---|---|
-| Hypervisor | VirtualBox 7.2 |
-| Macchina da analizzare | Ubuntu Server 26.04 LTS, 1–2 vCPU, 2 GB RAM, 25 GB disco |
-| Rete della VM | Scheda 1 **NAT** (internet per i pacchetti) + Scheda 2 **solo host** (accesso SSH dal PC, indirizzo della rete `192.168.56.x`) |
-| Servizi | `openssh-server` attivo (solo per l'uso da fuori) |
-| Utente | Utente con sudo creato durante l'installazione |
-
-**Snapshot**: fare uno snapshot della VM prima del primo assessment. Gli strumenti installati
-modificano la macchina analizzata e lo snapshot permette di tornare allo stato originale
-(in alternativa usare `--pulisci`).
-
-Per una prova veloce basta il profilo predefinito (rapido); per la valutazione completa
-`--completo`.
-
-Per vedere **tutte le categorie** di rischio nel report si possono creare, solo su una VM di prova,
-alcune situazioni volutamente insicure e poi confrontare i risultati prima e dopo la correzione:
-
-| Per vedere… | Azione di prova (VM di laboratorio) | Correzione da verificare |
-|---|---|---|
-| Rischio di rete critico | `sudo apt install vsftpd` (FTP in ascolto su tutte le interfacce) | `sudo apt purge vsftpd` |
-| Configurazione SSH insicura | In `/etc/ssh/sshd_config` impostare `PermitRootLogin yes`, poi `sudo systemctl restart ssh` | Riportare `PermitRootLogin no` |
-| Firewall assente | Lasciare `ufw` disattivato | `sudo ufw allow OpenSSH && sudo ufw enable` |
-| Vulnerabilità OVAL | Fare l'assessment prima di aggiornare il sistema | `sudo apt update && sudo apt full-upgrade` |
-| Malware (ClamAV) | Scaricare il **file di test EICAR** (innocuo, riconosciuto da tutti gli antivirus) dal sito ufficiale [eicar.org](https://www.eicar.org/download-anti-malware-testfile/) in `/tmp` | Cancellare il file |
-
-Ripetendo l'assessment dopo le correzioni, le righe corrispondenti spariscono dalla tabella e
-l'hardening index di Lynis sale.
-
----
-
-## 6. Modello di rischio
+## 4. Modello di rischio
 
 ### Scale
 
@@ -393,10 +267,10 @@ personali).
 
 ---
 
-## 7. Output
+## 5. Output e recupero dei risultati
 
-Cartella `AO-LRAT-<nome>-<data>/` (nella home dell'utente che ha usato sudo, o in `--output`), con
-permessi **700** (solo il proprietario):
+Cartella `AO-LRAT-<nome>-<data>/` (permessi **700**) nella home dell'utente, oppure sul PC con l'uso
+da fuori:
 
 | File | Contenuto |
 |---|---|
@@ -406,62 +280,15 @@ permessi **700** (solo il proprietario):
 | `oval-report.html` | Dettaglio completo delle vulnerabilità OVAL (se disponibile) |
 | `output-grezzi/` | Output originali di ogni fonte (Lynis, OVAL, ss, Nmap, firewall, SSH, chkrootkit, rkhunter, ClamAV, aggiornamenti) |
 
-Durante l'esecuzione l'output di ogni strumento è mostrato a schermo; alla fine compare la tabella dei
-rischi principali. Il log completo (permessi 600) è in `/var/log/ao-lrat.log`.
+Per portare i risultati sul PC: **da fuori** arrivano da soli; **dentro la macchina** basta rispondere
+Invio a *"Vuoi scaricare il report dal browser?"* e aprire sul PC il link mostrato (valido 15 minuti,
+con codice casuale). In alternativa `scp` o la cartella condivisa di VirtualBox
+([guida, sezione 3](docs/GUIDA.md#3-consultare-e-copiare-i-risultati)). Log completo:
+`/var/log/ao-lrat.log`.
 
 ---
 
-## 8. Consultare e recuperare i risultati
-
-### Sul computer analizzato
-
-```bash
-cd ~/AO-LRAT-<nome>-<data>
-column -s';' -t < rischi.csv | less -S        # tabella dei rischi in colonne
-grep -E ';(Critico|Alto);' rischi.csv         # solo rischi critici e alti
-ls output-grezzi/                             # output originali degli strumenti
-```
-
-### Portare i risultati sul PC
-
-| Metodo | Come | Quando usarlo |
-|---|---|---|
-| **Automatico** | Lanciare l'assessment da fuori (Metodi B e C, sezione 3) | Sempre, se il server ha SSH: i risultati arrivano sul PC e il report si apre da solo |
-| **Dal browser** | A fine assessment locale rispondere **Invio** a *"Vuoi scaricare il report sul tuo PC dal browser?"* e aprire sul PC il link mostrato, es. `http://192.168.56.x:8000/<codice>/` | Assessment fatto dentro la VM, senza usare comandi sul PC |
-| **scp** dal PC | Vedi sotto | Quando il browser non raggiunge la macchina |
-| **Cartella condivisa** VirtualBox | Sul server `sudo apt install virtualbox-guest-utils`; in VirtualBox: Impostazioni → Cartelle condivise → nome `condivisa`, *Montaggio automatico*; poi `bash AO-LRAT.sh --output /media/sf_condivisa` | VM VirtualBox (installa un pacchetto in più sulla VM) |
-
-Il download dal browser avvia un piccolo server web temporaneo: ascolta solo sull'indirizzo di rete
-della macchina, serve **solo** la cartella dei risultati, risponde solo al link con il **codice
-casuale**, apre la porta nel firewall (ufw/firewalld) solo per quel tempo e si spegne premendo Invio
-o comunque dopo **15 minuti**. Dalla pagina si scarica tutto in un unico ZIP o i singoli file.
-
-#### Copia con scp
-
-`scp` (*secure copy*) copia file attraverso una connessione SSH cifrata. Va lanciato **sul PC**
-(prompt `C:\Users\<nome>>` o `PS C:\Users\<nome>>` su Windows, terminale locale su Linux/macOS),
-**non** nella sessione SSH del server (prompt `<utente>@<server>:~$`): è il PC che va a prendere i file.
-
-```
-scp -r <utente>@<indirizzo-server>:/home/<utente>/AO-LRAT-<nome>-<data> .
-```
-
-| Parte | Significato |
-|---|---|
-| `scp` | Programma di copia via SSH (incluso in Windows 10/11, Linux e macOS) |
-| `-r` | Ricorsivo: copia la cartella con tutto il contenuto, sottocartelle comprese |
-| `<utente>@<indirizzo-server>` | Utente e indirizzo del server; la password richiesta è quella di questo utente |
-| `:` | Indica che il percorso che segue è **sul computer remoto** |
-| `/home/<utente>/AO-LRAT-…` | Percorso della cartella sul server (lo stampa lo script alla fine) |
-| `.` | Destinazione: la cartella corrente del PC. **Lo spazio e il punto finale sono obbligatori** |
-
-Regola: `scp ORIGINE DESTINAZIONE`; il lato con `<utente>@<host>:` è quello remoto. Porta diversa da
-22: `scp -P 2222 …` (P maiuscola). Su Windows, per aprire subito la cartella copiata:
-`explorer AO-LRAT-<nome>-<data>`.
-
----
-
-## 9. Considerazioni di sicurezza
+## 6. Considerazioni di sicurezza
 
 Uno strumento di risk assessment va valutato anch'esso come fonte di rischio. Cosa comporta AO-LRAT
 e come lo mitiga:
@@ -478,87 +305,26 @@ e come lo mitiga:
 
 ---
 
-## 10. Test automatici ed esempi
+## 7. Provare il sistema
 
-```bash
-bash test/esegui-test.sh
-```
+Ambiente usato per lo sviluppo: **VirtualBox 7.2**, VM **Ubuntu Server 26.04 LTS** (1–2 vCPU, 2 GB RAM,
+25 GB disco) con scheda **NAT** (internet) e scheda **solo host** (SSH dal PC, rete `192.168.56.x`),
+`openssh-server` attivo, utente con sudo. Prima di ogni prova ripristinare lo **snapshot**.
 
-I test simulano le distribuzioni (file `os-release` finti), i gestori pacchetti, gli strumenti di
-sicurezza e SSH con piccoli programmi di prova che restituiscono output realistici. Girano in una
-cartella temporanea, **senza root e senza modificare il sistema**, e verificano (46 prove):
-rilevamento di 8 distribuzioni e rifiuto di quelle non supportate, EPEL, report Word/HTML/CSV validi,
-**rischio = impatto × probabilità su ogni riga**, profili rapido e completo, report anonimo,
-configurazione guidata (tutte le domande, risposte salvate, seconda esecuzione senza domande, domande a ogni avvio con `CHIEDI_SEMPRE`, controllo preliminare prima del profilo e mostrato una sola volta, ClamAV sconsigliato con poca memoria nel profilo rapido e sempre incluso nel completo, permessi 600), modalità remota con verifica
-SHA-256, **blocco di uno script alterato**, pulizia del server, download dal browser (accesso senza
-codice e tentativi di uscire dalla cartella rifiutati).
+1. **Dentro**: sezione 3.2 → verificare tabella a schermo, `report.html`, download dal browser.
+2. **Da fuori**: sezione 3.3 da Windows o Linux → verificare `[OK] Integrita verificata`, risultati sul
+   PC, server ripulito (`ls /tmp/AO-LRAT.sh` sul server: file inesistente).
+3. **Risultati**: in `rischi.csv` ogni riga ha *Rischio = Impatto × Probabilità*; la colonna *Fonti*
+   mostra più strumenti.
 
-I test verificano la logica dello script; non sostituiscono la prova su macchine reali.
-
-La cartella `esempi/` contiene un **report di esempio** (HTML, Word, CSV e output del terminale)
-generato con gli stessi dati simulati: `bash test/esegui-test.sh --esempio esempi` lo rigenera.
+Per vedere **tutte le categorie** di rischio (FTP esposto, SSH insicuro, firewall spento, file di test
+EICAR…) e confrontare prima/dopo la correzione: [guida, sezione 4](docs/GUIDA.md#4-laboratorio-vedere-tutte-le-categorie-di-rischio).
+I **test automatici** (`bash test/esegui-test.sh`, senza root) simulano 8 distribuzioni, la modalità
+remota e il blocco di uno script alterato: [guida, sezione 5](docs/GUIDA.md#5-test-automatici-ed-esempi).
 
 ---
 
-## 11. Struttura del repository e funzionamento
-
-```
-AO-LRAT/
-├── AO-LRAT.sh                  script unico (Bash + analisi in Python, solo libreria standard)
-├── windows/AO-LRAT-remoto.bat  lanciatore per Windows (uso da fuori)
-├── ao-lrat.conf.example        modello di configurazione (la guidata crea ao-lrat.conf)
-├── test/esegui-test.sh         test automatici con simulatori
-├── esempi/                     report di esempio (dati simulati)
-├── docs/                       immagini del README
-├── README.md
-├── .gitattributes             "a capo" LF per .sh e CRLF per .bat su ogni sistema
-└── .gitignore                 esclude ao-lrat.conf (dati personali) e le cartelle dei risultati
-```
-
-Fasi di `AO-LRAT.sh`:
-
-1. **Configurazione**: lettura di `ao-lrat.conf` o configurazione guidata; scelta tra locale e remoto.
-2. **Modalità remota** (se scelta): connessione SSH, copia, verifica SHA-256, esecuzione con sudo, recupero, pulizia.
-3. **Rilevamento** della distribuzione da `/etc/os-release` (`ID`, `ID_LIKE`) e scelta del gestore pacchetti.
-4. **Controllo preliminare**: internet, spazio, memoria.
-5. **Installazione** di ciò che manca (EPEL su RHEL e derivate), Lynis da GitHub, baseline rkhunter;
-   elenco dei pacchetti aggiunti salvato per `--pulisci`.
-6. **Aggiornamento dei dati** (firme, database, OVAL) solo se più vecchi di un giorno.
-7. **Raccolta dati** dalle fonti in 8 fasi numerate, con output a schermo e copia in `output-grezzi/`.
-8. **Analisi del rischio** in Python: impatto, probabilità, rischio; tabella a schermo, CSV, Word e
-   HTML scritti con la sola libreria standard (nessuna dipendenza esterna).
-9. **Consegna**: permessi, pulizia facoltativa, download dal browser facoltativo.
-
----
-
-## 12. Problemi comuni
-
-| Sintomo | Causa | Soluzione |
-|---|---|---|
-| Nei comandi incollati compaiono `^[[200~`, `^[[201~` o una `~` finale (es. `Opzione sconosciuta: --reinstalla~`) | *Bracketed paste*: il terminale invia segnali di inizio/fine incolla che la shell non interpreta | `bind 'set enable-bracketed-paste off'` (per sempre: `echo 'set enable-bracketed-paste off' >> ~/.inputrc`); incollare una riga alla volta e controllare la riga prima di Invio |
-| Ctrl+V non incolla | Vecchio Prompt dei comandi di Windows | Clic destro per incollare, oppure Proprietà → Opzioni → *Usa CTRL+MAIUSC+C/V*; meglio usare **Windows Terminal** |
-| Nella finestra di VirtualBox non si riesce a incollare | La console della VM non condivide gli appunti | Lavorare in SSH dal PC: `ssh <utente>@<indirizzo-server>` |
-| `scp` risponde con `usage: scp …` | Manca la destinazione | Aggiungere ` .` (spazio e punto) alla fine |
-| `scp: command not found`, oppure i file non arrivano sul PC | `scp` lanciato sul server invece che sul PC | `exit` dalla sessione SSH e rilanciare dal prompt di Windows |
-| I file copiati "non sono sul Desktop" | Con OneDrive il Desktop visibile è `C:\Users\nome\OneDrive\Desktop` | Copiare in `%USERPROFILE%` e aprire con `explorer` (vedi sezione 8) |
-| `cd %USERPROFILE%` non funziona | In PowerShell la sintassi è diversa | `cd $env:USERPROFILE` |
-| `WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!` | La VM è stata reinstallata con lo stesso IP e ha una nuova chiave SSH | Verificare che l'impronta sia quella del proprio server, poi `ssh-keygen -R <indirizzo-server>` |
-| `Permission denied` con ssh/scp | Password errata (spesso per layout di tastiera diverso al momento della creazione) | Reimpostarla dalla console della VM: `sudo passwd utente` |
-| `git clone` dà `fatal: could not create work tree dir 'AO-LRAT': No such file or directory` | La cartella `AO-LRAT` è stata cancellata mentre il terminale era al suo interno: la cartella corrente non esiste più | Tornare nella home con `cd ~` e ripetere `git clone` |
-| L'output non corrisponde al README (es. compare `FASE 4`, manca `report.html`, non fa le domande) | Nella cartella c'è ancora una copia clonata con una versione precedente; `git clone` non l'ha sovrascritta | Ripartire da zero (sezione 3.6) e controllare con `bash AO-LRAT.sh --versione` |
-| `bash AO-LRAT.sh` dà `syntax error near unexpected token` e il file inizia con `<!DOCTYPE html>` | È stata scaricata la pagina web di GitHub (es. `wget https://github.com/...`) invece dello script | Usare `git clone` (sezione 3) oppure l'indirizzo `raw.githubusercontent.com`; controllare con `head -1 AO-LRAT.sh` |
-| `bad interpreter` o `$'\r': command not found` | Il file è passato da Windows con gli "a capo" CRLF | `sed -i 's/\r$//' AO-LRAT.sh` (non serve se scaricato da GitHub) |
-| Lunga pausa alla prima esecuzione (baseline rkhunter, firme ClamAV) | Calcolo dell'impronta dei file di sistema e download di ~300 MB di firme, solo la prima volta | Attendere; dalle volte successive firme e database vengono riscaricati solo se più vecchi di un giorno |
-| La VM si blocca con `rcu_preempt detected stalls on CPUs` | VirtualBox sopra Hyper-V (WSL2) con più vCPU | Impostare **1 vCPU**, oppure avviare Windows senza Hyper-V (`bcdedit /set hypervisorlaunchtype off`) |
-| Lynis o ClamAV sembrano bloccati | Scansioni lunghe su VM lente | Ogni fase mostra `[n/8]`, il tempo trascorso e la durata tipica; il profilo rapido (predefinito) limita ClamAV alle cartelle a rischio, `--no-clamav` lo salta |
-| Il link per scaricare il report non si apre dal PC | Il PC non è sulla stessa rete della macchina (es. solo NAT in VirtualBox) | Usare la scheda *solo host* oppure `scp` (sezione 8) |
-
----
-
-
----
-
-## 13. Limiti noti
+## 8. Limiti noti
 
 - Impatto e probabilità sono **stime basate su regole fisse**: vanno validate da un analista in base al
   ruolo della macchina e ai dati trattati.
@@ -572,13 +338,13 @@ Fasi di `AO-LRAT.sh`:
 - rkhunter non ha nuove versioni dal 2018: non riconosce i rootkit più recenti.
 - Gli strumenti installati **modificano la macchina analizzata**: usare uno snapshot o `--pulisci`.
 - Su Arch `pacman -Sy` aggiorna gli indici senza aggiornare il sistema (aggiornamento parziale).
-- La versione 2.4 è stata verificata con i test automatici (sezione 10) per Ubuntu, Debian, Rocky,
+- La versione 2.4 è stata verificata con i test automatici ([guida, sezione 5](docs/GUIDA.md#5-test-automatici-ed-esempi)) per Ubuntu, Debian, Rocky,
   AlmaLinux, Fedora, openSUSE, Arch e Mint; l'uso su macchine reali va confermato per ogni famiglia.
   Il lanciatore Windows non è coperto dai test automatici.
 
 ---
 
-## 14. Sviluppi futuri
+## 9. Sviluppi futuri
 
 - **Punteggio di conformità XCCDF** di OpenSCAP (profilo CIS Level 1 / ANSSI / STIG) come percentuale nel riepilogo.
 - **Probabilità basata su dati reali**: punteggio **EPSS** (probabilità di sfruttamento) e catalogo
@@ -596,7 +362,7 @@ Fasi di `AO-LRAT.sh`:
 
 ---
 
-## 15. Riferimenti
+## 10. Riferimenti
 
 **Strumenti**
 - Lynis – <https://cisofy.com/lynis/> · pacchetti: <https://packages.cisofy.com/community/#debian-ubuntu> · sorgenti: <https://github.com/CISOfy/lynis>
