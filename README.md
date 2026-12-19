@@ -586,7 +586,7 @@ Fasi di `AO-LRAT.sh`:
 - rkhunter non ha nuove versioni dal 2018: non riconosce i rootkit più recenti.
 - Gli strumenti installati **modificano la macchina analizzata**: usare uno snapshot o `--pulisci`.
 - Su Arch `pacman -Sy` aggiorna gli indici senza aggiornare il sistema (aggiornamento parziale).
-- La versione 2.1 è stata verificata con i test automatici (sezione 10) per Ubuntu, Debian, Rocky,
+- La versione 2.2 è stata verificata con i test automatici (sezione 10) per Ubuntu, Debian, Rocky,
   AlmaLinux, Fedora, openSUSE, Arch e Mint; l'uso su macchine reali va confermato per ogni famiglia.
   Il lanciatore Windows non è coperto dai test automatici.
 

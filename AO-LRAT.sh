@@ -37,7 +37,7 @@
 # =============================================================================
 
 set -uo pipefail
-VERSIONE_SCRIPT="2.1"
+VERSIONE_SCRIPT="2.2"
 REPO_URL="https://github.com/Leviathan1987/AO-LRAT"
 INIZIO=$(date +%s)
 
