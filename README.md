@@ -192,15 +192,15 @@ valore predefinito: **Invio** lo accetta.
 | Profilo: **1** rapido, **2** completo (tabella sotto) | rapido |
 | Cartella dei risultati · nome della macchina nel report | predefinita · nome host |
 | Report anonimo (senza nome host, IP e utente) | no |
-| Saltare ClamAV (solo profilo rapido) | no |
+| Saltare ClamAV | no (con poca memoria, nel profilo rapido: sì) |
 | Rimuovere gli strumenti a fine assessment | no |
 | Offrire il download del report dal browser (solo locale) | sì |
 | Fare queste domande **a ogni avvio** | sì |
 
 Prima della scelta del profilo viene mostrato il **controllo preliminare** (internet, spazio,
 memoria) della macchina da analizzare: in locale direttamente, da fuori collegandosi al server via SSH
-subito dopo utente, indirizzo e porta. Con poca memoria o poco spazio il profilo rapido propone già di
-saltare ClamAV. Se il server non risponde entro 10 secondi, lo script elenca le verifiche da fare
+subito dopo utente, indirizzo e porta. Con poca memoria o poco spazio, nel profilo rapido la domanda
+su ClamAV propone già di saltarlo; nel completo propone di includerlo. La scelta resta all'utente. Se il server non risponde entro 10 secondi, lo script elenca le verifiche da fare
 (macchina accesa, indirizzo, SSH attivo, firewall, utente).
 Con l'ultima domanda a **sì** le domande ricompaiono a ogni avvio già compilate; con **n** lo script
 parte subito e le domande si rifanno con `--configura`.
@@ -208,7 +208,7 @@ parte subito e le domande si rifanno con `--configura`.
 | Profilo | Durata | Cosa controlla | Quando usarlo |
 |---|---|---|---|
 | **rapido** | 5–15 min | Nmap sulle 1000 porte più usate; ClamAV su `/home /root /tmp /var/tmp /dev/shm`, dove di solito finisce il malware | Prima valutazione, assessment ripetuti spesso, verifica dopo una correzione |
-| **completo** | 20–45 min | Nmap su tutte le 65 535 porte; ClamAV **sempre incluso**, anche su `/etc /opt /srv /usr/local` (con poca memoria è più lento) | Valutazione finale, server in produzione, sospetto di compromissione |
+| **completo** | 20–45 min | Nmap su tutte le 65 535 porte; ClamAV anche su `/etc /opt /srv /usr/local` (con poca memoria è più lento) | Valutazione finale, server in produzione, sospetto di compromissione |
 
 Lynis, OpenSCAP/OVAL, aggiornamenti, firewall, chkrootkit e rkhunter girano allo stesso modo in
 entrambi i profili. Durata della prima esecuzione: 3–10 minuti in più per l'installazione.
@@ -348,7 +348,7 @@ remota e il blocco di uno script alterato: [guida, sezione 5](docs/GUIDA.md#5-te
 - rkhunter non ha nuove versioni dal 2018: non riconosce i rootkit più recenti.
 - Gli strumenti installati **modificano la macchina analizzata**: usare uno snapshot o `--pulisci`.
 - Su Arch `pacman -Sy` aggiorna gli indici senza aggiornare il sistema (aggiornamento parziale).
-- La versione 2.7 è stata verificata con i test automatici ([guida, sezione 5](docs/GUIDA.md#5-test-automatici-ed-esempi)) per Ubuntu, Debian, Rocky,
+- La versione 2.8 è stata verificata con i test automatici ([guida, sezione 5](docs/GUIDA.md#5-test-automatici-ed-esempi)) per Ubuntu, Debian, Rocky,
   AlmaLinux, Fedora, openSUSE, Arch e Mint; l'uso su macchine reali va confermato per ogni famiglia.
   Il lanciatore Windows non è coperto dai test automatici.
 

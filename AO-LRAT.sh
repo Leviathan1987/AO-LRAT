@@ -13,7 +13,7 @@
 #
 #  Opzioni principali:
 #    --rapido / --completo     profilo della scansione (default: rapido)
-#    --no-clamav               salta ClamAV (anche con --completo, che altrimenti lo include sempre)
+#    --no-clamav               salta ClamAV
 #    --remoto <utente>@<server> [-p porta]   assessment di un altro computer via SSH
 #    --locale                  assessment di questo computer
 #    --configura               rifa' la configurazione guidata
@@ -36,7 +36,7 @@
 # =============================================================================
 
 set -uo pipefail
-VERSIONE_SCRIPT="2.7"
+VERSIONE_SCRIPT="2.8"
 REPO_URL="https://github.com/Leviathan1987/AO-LRAT"
 INIZIO=$(date +%s)
 
@@ -212,8 +212,8 @@ configurazione_guidata() {
     if (( R_RAM >= 1800 && R_LIBERO >= serve )); then
         echo "  -> Risorse sufficienti per entrambi i profili."
     else
-        echo "  -> Con il profilo completo ClamAV viene usato comunque (la scansione richiedera' piu' tempo);"
-        echo "     con il rapido la domanda su ClamAV propone gia' di saltarlo."
+        echo "  -> Con il profilo rapido la domanda su ClamAV propone di saltarlo; con il completo propone"
+        echo "     di includerlo (piu' lento con poca memoria). La scelta resta tua."
     fi
     CFG_NO_CLAMAV="$nc_def"; PRELIM_FATTO=1
     echo
@@ -234,11 +234,8 @@ configurazione_guidata() {
     fi
     chiedi    CFG_ETICHETTA "Nome della macchina nel report (Invio = nome host)" "$CFG_ETICHETTA"
     chiedi_sn CFG_ANONIMO   "Report anonimo (senza nome host, IP e utente)?"     "${CFG_ANONIMO:-no}"
-    if [[ $CFG_PROFILO == completo ]]; then
-        CFG_NO_CLAMAV=no; ok "Profilo completo: ClamAV incluso (firme complete, scansione estesa)"
-    else
-        chiedi_sn CFG_NO_CLAMAV "Saltare del tutto ClamAV?"                       "${CFG_NO_CLAMAV:-no}"
-    fi
+    local ncd="${CFG_NO_CLAMAV:-no}"; [[ $CFG_PROFILO == completo ]] && ncd=no
+    chiedi_sn CFG_NO_CLAMAV "Saltare del tutto ClamAV?"                           "$ncd"
     chiedi_sn CFG_PULISCI   "Rimuovere gli strumenti installati a fine assessment?" "${CFG_PULISCI:-no}"
     if [[ $CFG_MODALITA == locale ]]; then
         local c cd=si; [[ "${CFG_CONDIVIDI:-}" == no ]] && cd=no
@@ -281,9 +278,7 @@ fi
 
 # --- valori effettivi: riga di comando > ao-lrat.conf > default
 PROFILO="${CLI_PROFILO:-${CFG_PROFILO:-rapido}}"; [[ $PROFILO == completo ]] || PROFILO=rapido
-DO_CLAMAV=1   # profilo completo: ClamAV sempre incluso, salvo --no-clamav esplicito da riga di comando
-if [[ "$CLI_CLAMAV" == 0 ]]; then DO_CLAMAV=0
-elif [[ $PROFILO == rapido ]] && si "$CFG_NO_CLAMAV"; then DO_CLAMAV=0; fi
+DO_CLAMAV=1;  { [[ "$CLI_CLAMAV" == 0 ]] || si "$CFG_NO_CLAMAV"; } && DO_CLAMAV=0
 PULISCI=0;    { [[ "$CLI_PULISCI" == 1 ]] || si "$CFG_PULISCI"; } && PULISCI=1
 ANONIMO=0;    { [[ "$CLI_ANONIMO" == 1 ]] || si "$CFG_ANONIMO"; } && ANONIMO=1
 CONDIVIDI="${CLI_CONDIVIDI:-${CFG_CONDIVIDI:-chiedi}}"
@@ -512,8 +507,7 @@ if (( LIBERO_MB < SERVE_MB )); then
 else mostra_ok "Spazio libero: ${LIBERO_MB} MB"; fi
 RAM_MB=$R_RAM
 if [[ $DO_CLAMAV -eq 1 ]] && (( RAM_MB > 0 && RAM_MB < 1800 )); then
-    if [[ $PROFILO == completo ]]; then mostra_warn "Memoria: ${RAM_MB} MB. ClamAV incluso dal profilo completo: la scansione sara' piu' lenta"
-    else mostra_warn "Memoria: ${RAM_MB} MB. ClamAV ne usa circa 1 GB e potrebbe rallentare molto: valuta --no-clamav"; fi
+    mostra_warn "Memoria: ${RAM_MB} MB. ClamAV ne usa circa 1 GB e potrebbe rallentare molto: valuta --no-clamav"
 else mostra_ok "Memoria: ${RAM_MB} MB"; fi
 [[ $PRELIM_FATTO -eq 1 && $PROBLEMA -eq 0 ]] && ok "Nessun problema bloccante"
 [[ $PROBLEMA -eq 1 ]] && { fail "Controllo preliminare non superato: assessment non avviato."; exit 1; }

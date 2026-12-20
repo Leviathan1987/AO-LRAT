@@ -21,8 +21,8 @@ nel [README](../README.md).
 |---|---|
 | *(nessuna)* | Prima volta: configurazione guidata. Poi: assessment in locale o sul server, secondo `ao-lrat.conf` |
 | `--rapido` | Profilo rapido (predefinito): Nmap sulle 1000 porte principali, ClamAV su `/home /root /tmp /var/tmp /dev/shm` |
-| `--completo` | Profilo completo: Nmap su tutte le 65 535 porte, ClamAV sempre incluso e anche su `/etc /opt /srv /usr/local` (ignora `NO_CLAMAV` di `ao-lrat.conf`) |
-| `--no-clamav` | Salta ClamAV (da riga di comando vale anche con `--completo`) |
+| `--completo` | Profilo completo: Nmap su tutte le 65 535 porte, ClamAV anche su `/etc /opt /srv /usr/local` |
+| `--no-clamav` | Salta ClamAV |
 | `--remoto <utente>@<server>` | Assessment di un altro computer via SSH; senza argomento usa `SERVER_UTENTE` e `SERVER_INDIRIZZO` di `ao-lrat.conf` |
 | `-p`, `--porta N` | Porta SSH per `--remoto` (default 22) |
 | `--locale` | Assessment di questo computer anche se `ao-lrat.conf` indica `remoto` |
@@ -56,7 +56,7 @@ Le opzioni da riga di comando prevalgono sempre sul file.
 | Cartella dei risultati (sul PC se remoto, sulla macchina se locale) | `CARTELLA_RISULTATI_PC` / `CARTELLA_OUTPUT_SERVER` | `./risultati` (o `~/AO-LRAT-risultati`) / home dell'utente |
 | Nome della macchina nel report | `ETICHETTA` | Nome host (`macchina` se anonimo) |
 | Report anonimo, senza nome host, IP e utente | `ANONIMO` | no |
-| Saltare del tutto ClamAV (**solo profilo rapido**: con il completo ClamAV è sempre incluso) | `NO_CLAMAV` | no |
+| Saltare del tutto ClamAV | `NO_CLAMAV` | no |
 | Rimuovere gli strumenti a fine assessment | `PULISCI` | no |
 | Offrire il download del report dal browser (solo locale) | `CONDIVIDI` | sì (`chiedi`) |
 | Fare le domande **a ogni avvio** | `CHIEDI_SEMPRE` | sì |
@@ -144,7 +144,7 @@ sicurezza e SSH con piccoli programmi di prova che restituiscono output realisti
 cartella temporanea, **senza root e senza modificare il sistema**, e verificano (49 prove):
 rilevamento di 8 distribuzioni e rifiuto di quelle non supportate, EPEL, report Word/HTML/CSV validi,
 **rischio = impatto × probabilità su ogni riga**, profili rapido e completo, report anonimo,
-configurazione guidata (tutte le domande, risposte salvate, seconda esecuzione senza domande, domande a ogni avvio con `CHIEDI_SEMPRE`, controllo preliminare prima del profilo (anche sul server remoto) e mostrato una sola volta, ClamAV sconsigliato con poca memoria nel profilo rapido e sempre incluso nel completo, permessi 600), modalità remota con verifica
+configurazione guidata (tutte le domande, risposte salvate, seconda esecuzione senza domande, domande a ogni avvio con `CHIEDI_SEMPRE`, controllo preliminare prima del profilo (anche sul server remoto) e mostrato una sola volta, ClamAV sconsigliato con poca memoria nel profilo rapido, permessi 600), modalità remota con verifica
 SHA-256, **blocco di uno script alterato**, pulizia del server, download dal browser (accesso senza
 codice e tentativi di uscire dalla cartella rifiutati).
 

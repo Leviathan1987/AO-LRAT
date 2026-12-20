@@ -86,7 +86,7 @@ set "PROF=!A_PROF!"
 if not defined PROF set "PROF=!CFG_PROFILO!"
 if /i not "!PROF!"=="completo" set "PROF=rapido"
 set "OPZ= --non-interattivo --locale --!PROF!"
-if /i not "!PROF!"=="completo" call :si "!CFG_NO_CLAMAV!" && set "A_CLAM=1"
+call :si "!CFG_NO_CLAMAV!" && set "A_CLAM=1"
 call :si "!CFG_ANONIMO!"   && set "A_ANON=1"
 call :si "!CFG_PULISCI!"   && set "A_PUL=1"
 if defined A_CLAM set "OPZ=!OPZ! --no-clamav"
@@ -200,7 +200,7 @@ if !R_RAM! GTR 0 if !R_RAM! LSS 1800 (
     set "NCD=si"
 )
 if !R_RAM! GEQ 1800 echo   [OK] Memoria: !R_RAM! MB
-if "!NCD!"=="si" ( echo   -^> Con il profilo completo ClamAV viene usato comunque; con il rapido la domanda propone di saltarlo. ) else ( echo   -^> Risorse sufficienti per entrambi i profili. )
+if "!NCD!"=="si" ( echo   -^> Con il profilo rapido la domanda su ClamAV propone di saltarlo; con il completo di includerlo. ) else ( echo   -^> Risorse sufficienti per entrambi i profili. )
 set "CFG_NO_CLAMAV=!NCD!"
 echo.
 echo   Altre impostazioni, Invio = valore tra parentesi quadre:
@@ -219,7 +219,8 @@ set /p "CFG_CARTELLA_RISULTATI_PC=  Cartella su questo PC per i risultati [!CFG_
 set "ED=!CFG_ETICHETTA!" & if not defined ED set "ED=nome host"
 set /p "CFG_ETICHETTA=  Nome della macchina nel report [!ED!]: "
 call :chiedi_sn CFG_ANONIMO "Report anonimo, senza nome host, IP e utente?"
-if /i "!CFG_PROFILO!"=="completo" ( set "CFG_NO_CLAMAV=no" & echo   [OK] Profilo completo: ClamAV incluso, firme complete e scansione estesa ) else ( call :chiedi_sn CFG_NO_CLAMAV "Saltare del tutto ClamAV?" )
+if /i "!CFG_PROFILO!"=="completo" set "CFG_NO_CLAMAV=no"
+call :chiedi_sn CFG_NO_CLAMAV "Saltare del tutto ClamAV?"
 call :chiedi_sn CFG_PULISCI "Rimuovere gli strumenti installati a fine assessment?"
 if not defined CFG_CHIEDI_SEMPRE set "CFG_CHIEDI_SEMPRE=si"
 call :chiedi_sn CFG_CHIEDI_SEMPRE "Fare queste domande a ogni avvio? n = le prossime volte parte subito"
