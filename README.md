@@ -343,7 +343,7 @@ remota e il blocco di uno script alterato: [guida, sezione 5](docs/GUIDA.md#5-te
 - rkhunter non ha nuove versioni dal 2018: non riconosce i rootkit più recenti.
 - Gli strumenti installati **modificano la macchina analizzata**: usare uno snapshot o `--pulisci`.
 - Su Arch `pacman -Sy` aggiorna gli indici senza aggiornare il sistema (aggiornamento parziale).
-- La versione 2.5 è stata verificata con i test automatici ([guida, sezione 5](docs/GUIDA.md#5-test-automatici-ed-esempi)) per Ubuntu, Debian, Rocky,
+- La versione 2.6 è stata verificata con i test automatici ([guida, sezione 5](docs/GUIDA.md#5-test-automatici-ed-esempi)) per Ubuntu, Debian, Rocky,
   AlmaLinux, Fedora, openSUSE, Arch e Mint; l'uso su macchine reali va confermato per ogni famiglia.
   Il lanciatore Windows non è coperto dai test automatici.
 

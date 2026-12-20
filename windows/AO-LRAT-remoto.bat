@@ -117,8 +117,27 @@ echo === 3/3  Recupero dei risultati e pulizia del server ===
 for /f "delims=" %%T in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HHmm"') do set "TS=%%T"
 set "LOCALE=!BASE_PC!\AO-LRAT-!ETIC!-!TS!"
 if not exist "!BASE_PC!" mkdir "!BASE_PC!"
-scp -r -P !PORTA! "!DEST!:AO-LRAT-ultimo" "!LOCALE!" || ( echo [ERRORE] Recupero non riuscito. & goto errore )
-ssh -p !PORTA! !DEST! "rm -rf $HOME/AO-LRAT-ultimo /tmp/AO-LRAT.sh" && echo   [OK] Server ripulito: rimossi /tmp/AO-LRAT.sh e ~/AO-LRAT-ultimo
+echo   L'assessment e' finito: ora serve ancora la password SSH per scaricare i risultati.
+echo   Il server chiude la connessione se la password non arriva entro circa 2 minuti.
+pause
+set "TENT=0"
+:recupero
+set /a TENT+=1
+scp -r -o ConnectTimeout=10 -P !PORTA! "!DEST!:AO-LRAT-ultimo" "!LOCALE!" && goto recupero_ok
+if !TENT! GEQ 3 goto recupero_fallito
+echo.
+echo   [AVVISO] Recupero non riuscito, tentativo !TENT! di 3: i risultati sono ancora sul server.
+echo   Premere un tasto per riprovare, poi inserire subito la password.
+pause
+goto recupero
+:recupero_fallito
+echo.
+echo [ERRORE] Recupero non riuscito dopo 3 tentativi. I risultati sono ancora sul server, in ~/AO-LRAT-ultimo.
+echo   Per scaricarli a mano:   scp -r -P !PORTA! !DEST!:AO-LRAT-ultimo "!LOCALE!"
+echo   Poi per pulire il server: ssh -p !PORTA! !DEST! "rm -rf ~/AO-LRAT-ultimo /tmp/AO-LRAT.sh"
+goto errore
+:recupero_ok
+ssh -o ConnectTimeout=10 -p !PORTA! !DEST! "rm -rf $HOME/AO-LRAT-ultimo /tmp/AO-LRAT.sh" && echo   [OK] Server ripulito: rimossi /tmp/AO-LRAT.sh e ~/AO-LRAT-ultimo
 
 if exist "!LOCALE!\report.html" ( start "" "!LOCALE!\report.html" ) else ( for %%F in ("!LOCALE!\*.docx") do start "" "%%F" )
 start "" "!LOCALE!"

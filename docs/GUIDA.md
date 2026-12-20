@@ -196,6 +196,7 @@ Fasi di `AO-LRAT.sh`:
 | `scp: command not found`, oppure i file non arrivano sul PC | `scp` lanciato sul server invece che sul PC | `exit` dalla sessione SSH e rilanciare dal prompt di Windows |
 | I file copiati "non sono sul Desktop" | Con OneDrive il Desktop visibile è `C:\Users\nome\OneDrive\Desktop` | Copiare in `%USERPROFILE%` e aprire con `explorer` (sezione 3) |
 | `cd %USERPROFILE%` non funziona | In PowerShell la sintassi è diversa | `cd $env:USERPROFILE` |
+| `Connection closed by <indirizzo> port 22` subito dopo aver scritto la password | La password è stata inserita dopo più di 2 minuti dalla richiesta: il server chiude la connessione (`LoginGraceTime`) | Riprovare inserendo subito la password; il lanciatore Windows si ferma prima della richiesta e riprova fino a 3 volte (i risultati restano sul server in `~/AO-LRAT-ultimo`) |
 | `WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!` | La VM è stata reinstallata con lo stesso IP e ha una nuova chiave SSH | Verificare che l'impronta sia quella del proprio server, poi `ssh-keygen -R <indirizzo-server>` |
 | `Permission denied` con ssh/scp | Password errata (spesso per layout di tastiera diverso al momento della creazione) | Reimpostarla dalla console della VM: `sudo passwd utente` |
 | `git clone` dà `fatal: could not create work tree dir 'AO-LRAT': No such file or directory` | La cartella `AO-LRAT` è stata cancellata mentre il terminale era al suo interno: la cartella corrente non esiste più | Tornare nella home con `cd ~` e ripetere `git clone` |
