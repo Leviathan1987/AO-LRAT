@@ -28,9 +28,15 @@ if exist "%CARTELLA%ao-lrat.conf"    set "CONF=%CARTELLA%ao-lrat.conf"
 if exist "%CARTELLA%..\ao-lrat.conf" set "CONF=%CARTELLA%..\ao-lrat.conf"
 set "CONF_NUOVO=%CARTELLA%ao-lrat.conf"
 if exist "%CARTELLA%..\AO-LRAT.sh" set "CONF_NUOVO=%CARTELLA%..\ao-lrat.conf"
+for %%I in ("!CONF_NUOVO!") do set "CONF_NUOVO=%%~fI"
+if defined CONF for %%I in ("!CONF!") do set "CONF=%%~fI"
+if defined SCRIPT for %%I in ("!SCRIPT!") do set "SCRIPT=%%~fI"
+REM chiave SSH dedicata ad AO-LRAT (facoltativa): evita di reinserire la password SSH
+set "KEY=%USERPROFILE%\.ssh\ao-lrat_ed25519"
+set "SSHK=-o ConnectTimeout=10"
 
 REM --- lettura di ao-lrat.conf (righe CHIAVE=valore, # = commento) -----
-for %%K in (MODALITA SERVER_UTENTE SERVER_INDIRIZZO SERVER_PORTA CARTELLA_OUTPUT_SERVER CARTELLA_RISULTATI_PC ETICHETTA ANONIMO NO_CLAMAV PULISCI PROFILO CONDIVIDI CHIEDI_SEMPRE) do set "CFG_%%K="
+for %%K in (MODALITA SERVER_UTENTE SERVER_INDIRIZZO SERVER_PORTA CARTELLA_OUTPUT_SERVER CARTELLA_RISULTATI_PC ETICHETTA ANONIMO NO_CLAMAV PULISCI PROFILO CONDIVIDI CHIEDI_SEMPRE CHIAVE_SSH) do set "CFG_%%K="
 if defined CONF (
     for /f "usebackq eol=# tokens=1,* delims==" %%A in ("%CONF%") do (
         set "K=%%A" & set "K=!K: =!"
@@ -73,6 +79,7 @@ if not defined DEST ( echo [ERRORE] Nessun server indicato. & goto errore )
 echo !DEST! | find "@" >nul || ( echo [ERRORE] Formato non valido: usa utente@indirizzo & goto errore )
 if not defined PORTA set "PORTA=!CFG_SERVER_PORTA!"
 if not defined PORTA set "PORTA=22"
+if /i "!CFG_CHIAVE_SSH!"=="si" if exist "!KEY!" set "SSHK=-o ConnectTimeout=10 -i "!KEY!""
 
 REM --- opzioni da trasmettere al server ------------------------------
 set "PROF=!A_PROF!"
@@ -106,11 +113,11 @@ if defined CONF ( echo   Configurazione: !CONF! ) else ( echo   Configurazione: 
 echo   SHA-256 dello script: !HASH!
 echo.
 echo === 1/3  Copia di AO-LRAT.sh sul server ===
-scp -o ConnectTimeout=10 -P !PORTA! "%SCRIPT%" "!DEST!:/tmp/AO-LRAT.sh" || ( call :errore_connessione !DEST! & goto errore )
+scp !SSHK! -P !PORTA! "%SCRIPT%" "!DEST!:/tmp/AO-LRAT.sh" || ( call :errore_connessione !DEST! & goto errore )
 
 echo.
 echo === 2/3  Verifica di integrita' e assessment sul server (sudo chiedera' la password) ===
-ssh -t -p !PORTA! !DEST! "cd /tmp && if echo '!HASH!  AO-LRAT.sh' | sha256sum -c --status -; then echo '  [OK] Integrita verificata (SHA-256)'; sudo bash /tmp/AO-LRAT.sh!OPZ! --output !DSRV!; else echo '  [ERRORE] Lo script sul server non coincide con quello del PC: esecuzione annullata'; fi; rm -f /tmp/AO-LRAT.sh; d=$(ls -td !DSRV!/AO-LRAT-* 2>/dev/null | head -1); rm -rf $HOME/AO-LRAT-ultimo; [ -d ${d:-/inesistente} ] && cp -r $d $HOME/AO-LRAT-ultimo && chmod -R go-rwx $HOME/AO-LRAT-ultimo"
+ssh -t !SSHK! -p !PORTA! !DEST! "cd /tmp && if echo '!HASH!  AO-LRAT.sh' | sha256sum -c --status -; then echo '  [OK] Integrita verificata (SHA-256)'; sudo bash /tmp/AO-LRAT.sh!OPZ! --output !DSRV!; else echo '  [ERRORE] Lo script sul server non coincide con quello del PC: esecuzione annullata'; fi; rm -f /tmp/AO-LRAT.sh; d=$(ls -td !DSRV!/AO-LRAT-* 2>/dev/null | head -1); rm -rf $HOME/AO-LRAT-ultimo; [ -d ${d:-/inesistente} ] && cp -r $d $HOME/AO-LRAT-ultimo && chmod -R go-rwx $HOME/AO-LRAT-ultimo"
 
 echo.
 echo === 3/3  Recupero dei risultati e pulizia del server ===
@@ -123,7 +130,7 @@ pause
 set "TENT=0"
 :recupero
 set /a TENT+=1
-scp -r -o ConnectTimeout=10 -P !PORTA! "!DEST!:AO-LRAT-ultimo" "!LOCALE!" && goto recupero_ok
+scp -r !SSHK! -P !PORTA! "!DEST!:AO-LRAT-ultimo" "!LOCALE!" && goto recupero_ok
 if !TENT! GEQ 3 goto recupero_fallito
 echo.
 echo   [AVVISO] Recupero non riuscito, tentativo !TENT! di 3: i risultati sono ancora sul server.
@@ -137,7 +144,7 @@ echo   Per scaricarli a mano:   scp -r -P !PORTA! !DEST!:AO-LRAT-ultimo "!LOCALE
 echo   Poi per pulire il server: ssh -p !PORTA! !DEST! "rm -rf ~/AO-LRAT-ultimo /tmp/AO-LRAT.sh"
 goto errore
 :recupero_ok
-ssh -o ConnectTimeout=10 -p !PORTA! !DEST! "rm -rf $HOME/AO-LRAT-ultimo /tmp/AO-LRAT.sh" && echo   [OK] Server ripulito: rimossi /tmp/AO-LRAT.sh e ~/AO-LRAT-ultimo
+ssh !SSHK! -p !PORTA! !DEST! "rm -rf $HOME/AO-LRAT-ultimo /tmp/AO-LRAT.sh" && echo   [OK] Server ripulito: rimossi /tmp/AO-LRAT.sh e ~/AO-LRAT-ultimo
 
 if exist "!LOCALE!\report.html" ( start "" "!LOCALE!\report.html" ) else ( for %%F in ("!LOCALE!\*.docx") do start "" "%%F" )
 start "" "!LOCALE!"
@@ -163,11 +170,17 @@ set /p "CFG_SERVER_PORTA=  Porta SSH [!CFG_SERVER_PORTA!]: "
 if not defined CFG_SERVER_UTENTE ( echo [ERRORE] Utente obbligatorio: configurazione non salvata. & exit /b 1 )
 if not defined CFG_SERVER_INDIRIZZO ( echo [ERRORE] Indirizzo obbligatorio: configurazione non salvata. & exit /b 1 )
 echo.
+echo   Chiave SSH: con una chiave dedicata la password SSH si inserisce una volta sola, ora,
+echo   e non viene piu' chiesta; resta solo quella di sudo. Si puo' rimuovere in ogni momento.
+if not defined CFG_CHIAVE_SSH set "CFG_CHIAVE_SSH=si"
+call :chiedi_sn CFG_CHIAVE_SSH "Usare una chiave SSH per non reinserire la password?"
+if /i "!CFG_CHIAVE_SSH!"=="si" call :prepara_chiave !CFG_SERVER_UTENTE!@!CFG_SERVER_INDIRIZZO! !CFG_SERVER_PORTA!
+echo.
 echo   Controllo preliminare del server !CFG_SERVER_INDIRIZZO!: serve a scegliere profilo e ClamAV.
-echo   Connessione via SSH: viene chiesta la password di !CFG_SERVER_UTENTE!.
+if /i not "!CFG_CHIAVE_SSH!"=="si" echo   Connessione via SSH: viene chiesta la password di !CFG_SERVER_UTENTE!.
 set "PRE_FILE=%TEMP%\ao-lrat-preliminare.txt"
 if exist "!PRE_FILE!" del "!PRE_FILE!"
-ssh -o ConnectTimeout=10 -p !CFG_SERVER_PORTA! !CFG_SERVER_UTENTE!@!CFG_SERVER_INDIRIZZO! "i=0; (curl -fsI --max-time 10 https://github.com >/dev/null 2>&1 || wget -q --spider --timeout=10 https://github.com >/dev/null 2>&1) && i=1; l=$(df -Pm /var 2>/dev/null | awk 'NR==2{print $4}'); r=$(awk '/^MemTotal:/{print int($2/1024)}' /proc/meminfo 2>/dev/null); c=0; [ -d /var/lib/clamav ] && c=1; echo AOLRAT $i ${l:-0} ${r:-0} $c" > "!PRE_FILE!"
+ssh !SSHK! -p !CFG_SERVER_PORTA! !CFG_SERVER_UTENTE!@!CFG_SERVER_INDIRIZZO! "i=0; (curl -fsI --max-time 10 https://github.com >/dev/null 2>&1 || wget -q --spider --timeout=10 https://github.com >/dev/null 2>&1) && i=1; l=$(df -Pm /var 2>/dev/null | awk 'NR==2{print $4}'); r=$(awk '/^MemTotal:/{print int($2/1024)}' /proc/meminfo 2>/dev/null); c=0; [ -d /var/lib/clamav ] && c=1; echo AOLRAT $i ${l:-0} ${r:-0} $c" > "!PRE_FILE!"
 set "R_INT=" & set "R_LIB=" & set "R_RAM=" & set "R_CDB="
 if exist "!PRE_FILE!" for /f "usebackq tokens=1-5" %%a in ("!PRE_FILE!") do if "%%a"=="AOLRAT" ( set "R_INT=%%b" & set "R_LIB=%%c" & set "R_RAM=%%d" & set "R_CDB=%%e" )
 if exist "!PRE_FILE!" del "!PRE_FILE!"
@@ -203,7 +216,8 @@ if not defined R set "R=!PD!"
 if "!R!"=="2" ( set "CFG_PROFILO=completo" ) else ( set "CFG_PROFILO=rapido" )
 if not defined CFG_CARTELLA_RISULTATI_PC set "CFG_CARTELLA_RISULTATI_PC=%CARTELLA%risultati"
 set /p "CFG_CARTELLA_RISULTATI_PC=  Cartella su questo PC per i risultati [!CFG_CARTELLA_RISULTATI_PC!]: "
-set /p "CFG_ETICHETTA=  Nome della macchina nel report, Invio = nome host [!CFG_ETICHETTA!]: "
+set "ED=!CFG_ETICHETTA!" & if not defined ED set "ED=nome host"
+set /p "CFG_ETICHETTA=  Nome della macchina nel report [!ED!]: "
 call :chiedi_sn CFG_ANONIMO "Report anonimo, senza nome host, IP e utente?"
 if /i "!CFG_PROFILO!"=="completo" ( set "CFG_NO_CLAMAV=no" & echo   [OK] Profilo completo: ClamAV incluso, firme complete e scansione estesa ) else ( call :chiedi_sn CFG_NO_CLAMAV "Saltare del tutto ClamAV?" )
 call :chiedi_sn CFG_PULISCI "Rimuovere gli strumenti installati a fine assessment?"
@@ -225,6 +239,7 @@ call :chiedi_sn CFG_CHIEDI_SEMPRE "Fare queste domande a ogni avvio? n = le pros
     echo NO_CLAMAV=!CFG_NO_CLAMAV!
     echo PULISCI=!CFG_PULISCI!
     echo CHIEDI_SEMPRE=!CFG_CHIEDI_SEMPRE!
+    echo CHIAVE_SSH=!CFG_CHIAVE_SSH!
 ) || ( echo [ERRORE] Impossibile scrivere !CONF_NUOVO! & exit /b 1 )
 set "CONF=!CONF_NUOVO!"
 echo.
@@ -233,6 +248,31 @@ exit /b 0
 
 
 
+
+:prepara_chiave
+REM %1 = utente@server, %2 = porta
+if not exist "%USERPROFILE%\.ssh" mkdir "%USERPROFILE%\.ssh"
+if exist "!KEY!" goto chiave_presente
+echo   Creazione della chiave SSH di AO-LRAT: !KEY!
+ssh-keygen -q -t ed25519 -N "" -C ao-lrat -f "!KEY!"
+if not exist "!KEY!.pub" goto chiave_errore
+:chiave_presente
+set "SSHK=-o ConnectTimeout=10 -i "!KEY!""
+ssh -o BatchMode=yes -o ConnectTimeout=10 -i "!KEY!" -p %2 %1 true >nul 2>&1
+if not errorlevel 1 (
+    echo   [OK] Accesso con chiave SSH gia' attivo: la password SSH non serve
+    exit /b 0
+)
+echo   Installazione della chiave sul server: viene chiesta la password di %1, per l'ultima volta.
+type "!KEY!.pub" | ssh -o ConnectTimeout=10 -p %2 %1 "umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys"
+ssh -o BatchMode=yes -o ConnectTimeout=10 -i "!KEY!" -p %2 %1 true >nul 2>&1
+if errorlevel 1 goto chiave_errore
+echo   [OK] Chiave installata: dalle prossime connessioni la password SSH non serve piu'
+exit /b 0
+:chiave_errore
+echo   [AVVISO] Chiave SSH non attivata: si continua con la password.
+set "SSHK=-o ConnectTimeout=10"
+exit /b 0
 :errore_connessione
 echo.
 echo [ERRORE] Connessione SSH a %~1 non riuscita. Controlla, nell'ordine:

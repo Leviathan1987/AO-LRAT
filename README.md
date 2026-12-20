@@ -174,6 +174,10 @@ Dopo utente, indirizzo e porta del server, lo script (o il lanciatore Windows):
 5. apre il **report a semaforo** nel browser.
 
 Il lanciatore Windows usa **solo lo script del repository clonato**: non scarica codice da internet.
+Su Windows la configurazione propone una **chiave SSH dedicata** (`%USERPROFILE%\.ssh\ao-lrat_ed25519`):
+la password SSH si inserisce una sola volta, per installarla sul server, e poi non viene più chiesta
+(resta quella di sudo). Lo script Linux usa invece un'unica connessione per tutto l'assessment, quindi
+chiede la password SSH una sola volta per esecuzione.
 
 ### 3.4 Configurazione guidata
 
@@ -302,6 +306,7 @@ e come lo mitiga:
 |---|---|---|---|
 | **Server SSH** richiesto dall'uso da fuori | Se attivato solo per l'assessment, aggiunge un servizio esposto | Lo script rileva un SSH attivato da 7 giorni o meno, lo segnala nel report e ricorda come disattivarlo | A fine lavoro: `sudo systemctl disable --now ssh` (RHEL/SUSE/Arch: `sshd`) |
 | **Esecuzione con root** di un file copiato via rete | Un file alterato verrebbe eseguito come root sul server | Impronta **SHA-256** calcolata sul PC e verificata sul server **prima** dell'esecuzione; se non coincide l'esecuzione è annullata e il file cancellato | Usare lo script del repository clonato (il lanciatore Windows non scarica codice da internet) |
+| **Chiave SSH** (lanciatore Windows, facoltativa) | Accesso permanente dal PC al server senza password | Chiave dedicata `ao-lrat_ed25519` con commento `ao-lrat`, creata solo se si risponde sì; la chiave privata resta nel profilo dell'utente Windows | Per revocarla, sul server: `sed -i '/ ao-lrat$/d' ~/.ssh/authorized_keys`; sul PC cancellare `%USERPROFILE%\.ssh\ao-lrat_ed25519*` |
 | File temporanei sul server | Tracce dello strumento in `/tmp` e nella home | `/tmp/AO-LRAT.sh` e `~/AO-LRAT-ultimo` vengono **cancellati** a fine esecuzione | — |
 | **Report** con l'elenco delle debolezze | Chi li legge sa dove attaccare | Cartelle dei risultati con permessi **700**, log e configurazione **600**, opzione `--anonimo` | Non pubblicare i report (né nel repository: `risultati/` è in `.gitignore`) |
 | Download del report dal browser | Porta aperta temporaneamente | Solo indirizzo di rete locale, solo la cartella dei risultati, link con codice casuale, chiusura dopo l'uso o 15 minuti, regola firewall rimossa | Usarlo solo su reti fidate; `--no-condividi` per disattivarlo |
@@ -343,7 +348,7 @@ remota e il blocco di uno script alterato: [guida, sezione 5](docs/GUIDA.md#5-te
 - rkhunter non ha nuove versioni dal 2018: non riconosce i rootkit più recenti.
 - Gli strumenti installati **modificano la macchina analizzata**: usare uno snapshot o `--pulisci`.
 - Su Arch `pacman -Sy` aggiorna gli indici senza aggiornare il sistema (aggiornamento parziale).
-- La versione 2.6 è stata verificata con i test automatici ([guida, sezione 5](docs/GUIDA.md#5-test-automatici-ed-esempi)) per Ubuntu, Debian, Rocky,
+- La versione 2.7 è stata verificata con i test automatici ([guida, sezione 5](docs/GUIDA.md#5-test-automatici-ed-esempi)) per Ubuntu, Debian, Rocky,
   AlmaLinux, Fedora, openSUSE, Arch e Mint; l'uso su macchine reali va confermato per ogni famiglia.
   Il lanciatore Windows non è coperto dai test automatici.
 

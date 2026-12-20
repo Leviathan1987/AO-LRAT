@@ -36,7 +36,7 @@
 # =============================================================================
 
 set -uo pipefail
-VERSIONE_SCRIPT="2.6"
+VERSIONE_SCRIPT="2.7"
 REPO_URL="https://github.com/Leviathan1987/AO-LRAT"
 INIZIO=$(date +%s)
 
@@ -97,7 +97,7 @@ if [[ "$AZIONE" == aggiorna ]]; then
 fi
 
 # --- lettura sicura di ao-lrat.conf: solo righe CHIAVE=valore con chiavi note (nessun codice eseguito)
-CHIAVI="MODALITA SERVER_UTENTE SERVER_INDIRIZZO SERVER_PORTA CARTELLA_OUTPUT_SERVER CARTELLA_RISULTATI_PC ETICHETTA ANONIMO NO_CLAMAV PULISCI PROFILO CONDIVIDI CHIEDI_SEMPRE"
+CHIAVI="MODALITA SERVER_UTENTE SERVER_INDIRIZZO SERVER_PORTA CARTELLA_OUTPUT_SERVER CARTELLA_RISULTATI_PC ETICHETTA ANONIMO NO_CLAMAV PULISCI PROFILO CONDIVIDI CHIEDI_SEMPRE CHIAVE_SSH"
 for k in $CHIAVI; do printf -v "CFG_$k" '%s' ""; done
 [[ -z "$CONF" ]] && CONF="$DIR_SCRIPT/ao-lrat.conf"
 carica_conf() {
@@ -265,6 +265,7 @@ ANONIMO=$CFG_ANONIMO
 NO_CLAMAV=$CFG_NO_CLAMAV
 PULISCI=$CFG_PULISCI
 CHIEDI_SEMPRE=$CFG_CHIEDI_SEMPRE
+CHIAVE_SSH=$CFG_CHIAVE_SSH
 CONDIVIDI=$CFG_CONDIVIDI
 EOF
     ) || { echo "  Impossibile scrivere $CONF (permessi?)"; exit 1; }

@@ -60,6 +60,7 @@ Le opzioni da riga di comando prevalgono sempre sul file.
 | Rimuovere gli strumenti a fine assessment | `PULISCI` | no |
 | Offrire il download del report dal browser (solo locale) | `CONDIVIDI` | sì (`chiedi`) |
 | Fare le domande **a ogni avvio** | `CHIEDI_SEMPRE` | sì |
+| Usare una chiave SSH dedicata (solo lanciatore Windows) | `CHIAVE_SSH` | sì |
 
 ---
 
