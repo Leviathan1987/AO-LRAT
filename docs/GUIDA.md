@@ -140,10 +140,10 @@ bash test/esegui-test.sh
 
 I test simulano le distribuzioni (file `os-release` finti), i gestori pacchetti, gli strumenti di
 sicurezza e SSH con piccoli programmi di prova che restituiscono output realistici. Girano in una
-cartella temporanea, **senza root e senza modificare il sistema**, e verificano (46 prove):
+cartella temporanea, **senza root e senza modificare il sistema**, e verificano (49 prove):
 rilevamento di 8 distribuzioni e rifiuto di quelle non supportate, EPEL, report Word/HTML/CSV validi,
 **rischio = impatto × probabilità su ogni riga**, profili rapido e completo, report anonimo,
-configurazione guidata (tutte le domande, risposte salvate, seconda esecuzione senza domande, domande a ogni avvio con `CHIEDI_SEMPRE`, controllo preliminare prima del profilo e mostrato una sola volta, ClamAV sconsigliato con poca memoria nel profilo rapido e sempre incluso nel completo, permessi 600), modalità remota con verifica
+configurazione guidata (tutte le domande, risposte salvate, seconda esecuzione senza domande, domande a ogni avvio con `CHIEDI_SEMPRE`, controllo preliminare prima del profilo (anche sul server remoto) e mostrato una sola volta, ClamAV sconsigliato con poca memoria nel profilo rapido e sempre incluso nel completo, permessi 600), modalità remota con verifica
 SHA-256, **blocco di uno script alterato**, pulizia del server, download dal browser (accesso senza
 codice e tentativi di uscire dalla cartella rifiutati).
 

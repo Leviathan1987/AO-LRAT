@@ -85,6 +85,7 @@ call :si "!CFG_PULISCI!"   && set "A_PUL=1"
 if defined A_CLAM set "OPZ=!OPZ! --no-clamav"
 if defined A_ANON set "OPZ=!OPZ! --anonimo"
 if defined A_PUL  set "OPZ=!OPZ! --pulisci"
+if defined PRE_FATTO set "OPZ=!OPZ! --preliminare-fatto"
 set "ETIC=!CFG_ETICHETTA!"
 if defined ETIC set "OPZ=!OPZ! --etichetta '!ETIC!'"
 if not defined ETIC set "ETIC=server"
@@ -105,7 +106,7 @@ if defined CONF ( echo   Configurazione: !CONF! ) else ( echo   Configurazione: 
 echo   SHA-256 dello script: !HASH!
 echo.
 echo === 1/3  Copia di AO-LRAT.sh sul server ===
-scp -P !PORTA! "%SCRIPT%" "!DEST!:/tmp/AO-LRAT.sh" || ( echo [ERRORE] Copia non riuscita. & goto errore )
+scp -o ConnectTimeout=10 -P !PORTA! "%SCRIPT%" "!DEST!:/tmp/AO-LRAT.sh" || ( call :errore_connessione !DEST! & goto errore )
 
 echo.
 echo === 2/3  Verifica di integrita' e assessment sul server (sudo chiedera' la password) ===
@@ -143,7 +144,32 @@ set /p "CFG_SERVER_PORTA=  Porta SSH [!CFG_SERVER_PORTA!]: "
 if not defined CFG_SERVER_UTENTE ( echo [ERRORE] Utente obbligatorio: configurazione non salvata. & exit /b 1 )
 if not defined CFG_SERVER_INDIRIZZO ( echo [ERRORE] Indirizzo obbligatorio: configurazione non salvata. & exit /b 1 )
 echo.
-echo   Il controllo preliminare: internet, spazio, memoria verra' fatto sul server, prima di iniziare.
+echo   Controllo preliminare del server !CFG_SERVER_INDIRIZZO!: serve a scegliere profilo e ClamAV.
+echo   Connessione via SSH: viene chiesta la password di !CFG_SERVER_UTENTE!.
+set "PRE_FILE=%TEMP%\ao-lrat-preliminare.txt"
+if exist "!PRE_FILE!" del "!PRE_FILE!"
+ssh -o ConnectTimeout=10 -p !CFG_SERVER_PORTA! !CFG_SERVER_UTENTE!@!CFG_SERVER_INDIRIZZO! "i=0; (curl -fsI --max-time 10 https://github.com >/dev/null 2>&1 || wget -q --spider --timeout=10 https://github.com >/dev/null 2>&1) && i=1; l=$(df -Pm /var 2>/dev/null | awk 'NR==2{print $4}'); r=$(awk '/^MemTotal:/{print int($2/1024)}' /proc/meminfo 2>/dev/null); c=0; [ -d /var/lib/clamav ] && c=1; echo AOLRAT $i ${l:-0} ${r:-0} $c" > "!PRE_FILE!"
+set "R_INT=" & set "R_LIB=" & set "R_RAM=" & set "R_CDB="
+if exist "!PRE_FILE!" for /f "usebackq tokens=1-5" %%a in ("!PRE_FILE!") do if "%%a"=="AOLRAT" ( set "R_INT=%%b" & set "R_LIB=%%c" & set "R_RAM=%%d" & set "R_CDB=%%e" )
+if exist "!PRE_FILE!" del "!PRE_FILE!"
+if not defined R_RAM ( call :errore_connessione !CFG_SERVER_UTENTE!@!CFG_SERVER_INDIRIZZO! & exit /b 1 )
+set "PRE_FATTO=1"
+set "NCD=no" & set "SERVE=400"
+if "!R_CDB!"=="0" set "SERVE=1500"
+if "!R_INT!"=="1" ( echo   [OK] Internet: raggiungibile ) else ( echo   [AVVISO] Internet non raggiungibile: senza rete non si possono installare gli strumenti mancanti, VirtualBox: scheda NAT )
+if !R_LIB! LSS 400 (
+    echo   [AVVISO] Spazio libero in /var: !R_LIB! MB, insufficiente anche senza ClamAV: liberare spazio prima di avviare
+) else if !R_LIB! LSS !SERVE! (
+    echo   [AVVISO] Spazio libero in /var: !R_LIB! MB: non basta per le firme ClamAV, circa 1500 MB: profilo rapido senza ClamAV
+    set "NCD=si"
+) else ( echo   [OK] Spazio libero in /var: !R_LIB! MB )
+if !R_RAM! GTR 0 if !R_RAM! LSS 1800 (
+    echo   [AVVISO] Memoria: !R_RAM! MB: ClamAV ne usa circa 1 GB e sara' lento: con il profilo rapido e' consigliato saltarlo
+    set "NCD=si"
+)
+if !R_RAM! GEQ 1800 echo   [OK] Memoria: !R_RAM! MB
+if "!NCD!"=="si" ( echo   -^> Con il profilo completo ClamAV viene usato comunque; con il rapido la domanda propone di saltarlo. ) else ( echo   -^> Risorse sufficienti per entrambi i profili. )
+set "CFG_NO_CLAMAV=!NCD!"
 echo.
 echo   Altre impostazioni, Invio = valore tra parentesi quadre:
 set "PD=1" & if /i "!CFG_PROFILO!"=="completo" set "PD=2"
@@ -187,6 +213,17 @@ if /i "!CFG_CHIEDI_SEMPRE!"=="si" ( echo   Configurazione salvata. A ogni avvio 
 exit /b 0
 
 
+
+:errore_connessione
+echo.
+echo [ERRORE] Connessione SSH a %~1 non riuscita. Controlla, nell'ordine:
+echo     1. la macchina e' accesa e ha finito l'avvio
+echo     2. l'indirizzo e' giusto: sulla macchina "ip -br a"; VirtualBox: scheda solo host, rete 192.168.56.x
+echo     3. il server SSH e' attivo: sulla macchina "systemctl is-active ssh"; altrimenti "sudo systemctl enable --now ssh"
+echo     4. il firewall lascia passare SSH: "sudo ufw allow OpenSSH"
+echo     5. utente e password sono giusti: utente = nome di login sulla macchina, non l'indirizzo IP
+echo   Da Windows si puo' provare con:  ping %~1
+exit /b 0
 :chiedi_sn
 set "D=!%~1!" & if /i not "!D!"=="si" set "D=no"
 if "!D!"=="si" ( set "SG=S/n" ) else ( set "SG=s/N" )

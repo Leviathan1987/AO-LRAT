@@ -166,6 +166,18 @@ else
     echo "  (saltati: comando 'script' non disponibile)"
 fi
 
+echo "-- configurazione guidata remota (SSH simulato)"
+if command -v script >/dev/null; then
+    W5="$T/wizrem"; mkdir -p "$W5"; cp "$REPO/AO-LRAT.sh" "$W5/"; rm -rf "$AO_LRAT_TEST_DIR"
+    # risposte: 2 (altro computer), utente, indirizzo, porta=Invio, poi Invio a tutto tranne ogni-avvio=n
+    printf '2\nutente\n192.0.2.10\n\n\n\n\n\n\n\nn\n' | HOME="$T/home" PATH="$T/rbin:$T/bin:$PATH" script -qec "bash $W5/AO-LRAT.sh" /dev/null > "$T/w5.txt" 2>&1
+    awk '/Controllo preliminare del server/{c=NR} /Profilo di scansione/{p=NR} END{exit !(c && p && c<p)}' "$T/w5.txt" && grep -q "Spazio libero in /var" "$T/w5.txt"
+    esito "remoto: controllo preliminare del server prima della scelta del profilo" $?
+    grep -q "gia' mostrato all'inizio" "$T/w5.txt" && grep -q "Report Word" "$T/w5.txt"
+    esito "remoto: sul server il controllo non viene ripetuto per intero" $?
+    PATH="$T/bin:$PATH" bash -c "$(sed -n '/^MISURA_REMOTA=/p' "$REPO/AO-LRAT.sh"); bash -c \"\$MISURA_REMOTA\"" | grep -qE '^AOLRAT [01] [0-9]+ [0-9]+ [01]$'
+    esito "remoto: comando di misura delle risorse" $?
+fi
 echo "-- modalita' remota (SSH simulato)"
 W="$T/rem"; mkdir -p "$W"; cp "$REPO/AO-LRAT.sh" "$W/"
 printf 'MODALITA=remoto\nSERVER_UTENTE=utente\nSERVER_INDIRIZZO=192.0.2.10\nSERVER_PORTA=2222\nETICHETTA=lab\n' > "$W/ao-lrat.conf"

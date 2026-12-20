@@ -36,7 +36,7 @@
 # =============================================================================
 
 set -uo pipefail
-VERSIONE_SCRIPT="2.4"
+VERSIONE_SCRIPT="2.5"
 REPO_URL="https://github.com/Leviathan1987/AO-LRAT"
 INIZIO=$(date +%s)
 
@@ -134,6 +134,30 @@ misura_risorse() {
     R_RAM=$(awk '/^MemTotal:/{printf "%d", $2/1024}' /proc/meminfo 2>/dev/null); R_RAM=${AO_LRAT_TEST_RAM:-${R_RAM:-0}}
     R_CLAMDB=0; [[ -d /var/lib/clamav ]] && R_CLAMDB=1
 }
+# --- connessione SSH condivisa (una sola password per tutta la sessione) e misura remota delle risorse
+CTRL="/tmp/ao-lrat-ssh-$$"
+opzioni_ssh() {   # opzioni_ssh PORTA -> imposta SSHO e SCPO
+    SSHO=(-p "$1" -o ConnectTimeout=10 -o ControlMaster=auto -o ControlPath="$CTRL" -o ControlPersist=300)
+    SCPO=(-P "$1" -o ConnectTimeout=10 -o ControlMaster=auto -o ControlPath="$CTRL" -o ControlPersist=300)
+}
+errore_connessione() {
+    fail "Connessione SSH a $1 non riuscita. Controlla, nell'ordine:"
+    echo "    1) la macchina e' accesa e ha finito l'avvio"
+    echo "    2) l'indirizzo e' giusto: sulla macchina 'ip -br a' (VirtualBox: scheda 'solo host', rete 192.168.56.x)"
+    echo "    3) il server SSH e' attivo: sulla macchina 'systemctl is-active ssh' (altrimenti: sudo systemctl enable --now ssh)"
+    echo "    4) il firewall lascia passare SSH: 'sudo ufw allow OpenSSH'"
+    echo "    5) utente e password sono giusti (utente = nome di login sulla macchina, non l'indirizzo IP)"
+}
+# comando eseguito sul server senza privilegi: stampa "AOLRAT internet spazio_MB ram_MB db_clamav"
+MISURA_REMOTA='i=0; (curl -fsI --max-time 10 https://github.com >/dev/null 2>&1 || wget -q --spider --timeout=10 https://github.com >/dev/null 2>&1) && i=1; l=$(df -Pm /var 2>/dev/null | awk '"'"'NR==2{print $4}'"'"'); r=$(awk '"'"'/^MemTotal:/{print int($2/1024)}'"'"' /proc/meminfo 2>/dev/null); c=0; [ -d /var/lib/clamav ] && c=1; echo AOLRAT $i ${l:-0} ${r:-0} $c'
+misura_risorse_remote() {
+    local dest="$CFG_SERVER_UTENTE@$CFG_SERVER_INDIRIZZO" riga
+    opzioni_ssh "${CFG_SERVER_PORTA:-22}"
+    riga=$(ssh "${SSHO[@]}" "$dest" "$MISURA_REMOTA" | grep '^AOLRAT ' | tail -1)
+    if [[ -z "$riga" ]]; then errore_connessione "$dest"; return 1; fi
+    read -r _ R_INTERNET R_LIBERO R_RAM R_CLAMDB <<< "$riga"
+    R_RAM=${AO_LRAT_TEST_RAM:-$R_RAM}
+}
 configurazione_guidata() {
     echo
     echo "=================================================================="
@@ -162,35 +186,36 @@ configurazione_guidata() {
     else
         CFG_MODALITA="locale"
     fi
+    echo
     if [[ $CFG_MODALITA == locale ]]; then
-        echo
         echo "  Controllo preliminare di questo computer (serve a scegliere profilo e ClamAV):"
         misura_risorse
-        local nc_def="${CFG_NO_CLAMAV:-no}" serve=400
-        [[ $R_CLAMDB -eq 0 ]] && serve=1500
-        if [[ $R_INTERNET -eq 1 ]]; then ok "Internet: raggiungibile"
-        else warn "Internet non raggiungibile: senza rete non si possono installare gli strumenti mancanti (VirtualBox: scheda NAT)"; fi
-        if (( R_LIBERO < 400 )); then
-            warn "Spazio libero in /var: ${R_LIBERO} MB, insufficiente anche senza ClamAV (ne servono circa 400): libera spazio prima di avviare"
-        elif (( R_LIBERO < serve )); then
-            warn "Spazio libero in /var: ${R_LIBERO} MB: non basta per le firme ClamAV (~1500 MB) -> profilo rapido senza ClamAV, oppure liberare spazio"
-            nc_def=si
-        else ok "Spazio libero in /var: ${R_LIBERO} MB"; fi
-        if (( R_RAM > 0 && R_RAM < 1800 )); then
-            warn "Memoria: ${R_RAM} MB: ClamAV ne usa circa 1 GB e sara' lento -> con il profilo rapido e' consigliato saltarlo"
-            nc_def=si
-        else ok "Memoria: ${R_RAM} MB"; fi
-        if (( R_RAM >= 1800 && R_LIBERO >= serve )); then
-            echo "  -> Risorse sufficienti per entrambi i profili."
-        else
-            echo "  -> Con il profilo completo ClamAV viene usato comunque (la scansione richiedera' piu' tempo);"
-            echo "     con il rapido la domanda su ClamAV propone gia' di saltarlo."
-        fi
-        CFG_NO_CLAMAV="$nc_def"; PRELIM_FATTO=1
     else
-        echo
-        echo "  Il controllo preliminare (internet, spazio, memoria) verra' fatto sul server, prima di iniziare."
+        echo "  Controllo preliminare del server $CFG_SERVER_INDIRIZZO (serve a scegliere profilo e ClamAV)."
+        echo "  Connessione via SSH: viene chiesta la password di $CFG_SERVER_UTENTE (una sola volta per tutto l'assessment)."
+        misura_risorse_remote || exit 1
     fi
+    local nc_def="${CFG_NO_CLAMAV:-no}" serve=400
+    [[ $R_CLAMDB -eq 0 ]] && serve=1500
+    if [[ $R_INTERNET -eq 1 ]]; then ok "Internet: raggiungibile"
+    else warn "Internet non raggiungibile: senza rete non si possono installare gli strumenti mancanti (VirtualBox: scheda NAT)"; fi
+    if (( R_LIBERO < 400 )); then
+        warn "Spazio libero in /var: ${R_LIBERO} MB, insufficiente anche senza ClamAV (ne servono circa 400): libera spazio prima di avviare"
+    elif (( R_LIBERO < serve )); then
+        warn "Spazio libero in /var: ${R_LIBERO} MB: non basta per le firme ClamAV (~1500 MB) -> profilo rapido senza ClamAV, oppure liberare spazio"
+        nc_def=si
+    else ok "Spazio libero in /var: ${R_LIBERO} MB"; fi
+    if (( R_RAM > 0 && R_RAM < 1800 )); then
+        warn "Memoria: ${R_RAM} MB: ClamAV ne usa circa 1 GB e sara' lento -> con il profilo rapido e' consigliato saltarlo"
+        nc_def=si
+    else ok "Memoria: ${R_RAM} MB"; fi
+    if (( R_RAM >= 1800 && R_LIBERO >= serve )); then
+        echo "  -> Risorse sufficienti per entrambi i profili."
+    else
+        echo "  -> Con il profilo completo ClamAV viene usato comunque (la scansione richiedera' piu' tempo);"
+        echo "     con il rapido la domanda su ClamAV propone gia' di saltarlo."
+    fi
+    CFG_NO_CLAMAV="$nc_def"; PRELIM_FATTO=1
     echo
     echo "  Altre impostazioni (Invio = valore tra parentesi quadre):"
     local p pd=1; [[ "${CFG_PROFILO:-}" == completo ]] && pd=2
@@ -297,6 +322,7 @@ if [[ -n "$REMOTO" ]]; then
     [[ $SOLO_INST -eq 1 ]] && OPZ+=(--solo-installazione)
     [[ $REINST -eq 1 ]]    && OPZ+=(--reinstalla)
     [[ -n "$ETICHETTA" ]]  && OPZ+=(--etichetta "$ETICHETTA")
+    [[ $PRELIM_FATTO -eq 1 ]] && OPZ+=(--preliminare-fatto)
     if [[ -n "$OUT_BASE" ]]; then DEST_SRV=$(printf '%q' "$OUT_BASE"); else DEST_SRV='$HOME/AO-LRAT-risultati'; fi
     LOCALE="$CFG_CARTELLA_RISULTATI_PC"
     if [[ -z "$LOCALE" ]]; then
@@ -304,12 +330,10 @@ if [[ -n "$REMOTO" ]]; then
     fi
     HASH=$(sha256_di "$SELF")
     # una sola connessione SSH riutilizzata: la password viene chiesta una volta
-    CTRL="/tmp/ao-lrat-ssh-$$"
-    SSHO=(-p "$PORTA" -o ControlMaster=auto -o ControlPath="$CTRL" -o ControlPersist=120)
-    SCPO=(-P "$PORTA" -o ControlMaster=auto -o ControlPath="$CTRL" -o ControlPersist=120)
+    opzioni_ssh "$PORTA"
     chiudi_ssh() { ssh "${SSHO[@]}" -O exit "$REMOTO" 2>/dev/null; }
     step "[1/4] Connessione al server (porta $PORTA)"
-    ssh "${SSHO[@]}" "$REMOTO" true || { fail "Connessione SSH non riuscita (server acceso? SSH attivo? utente e indirizzo giusti?)."; exit 1; }
+    ssh "${SSHO[@]}" "$REMOTO" true || { errore_connessione "$REMOTO"; exit 1; }
     ok "Connesso"
     step "[2/4] Copia dello script e verifica di integrita' (SHA-256)"
     scp -q "${SCPO[@]}" "$SELF" "$REMOTO:/tmp/AO-LRAT.sh" || { fail "Copia non riuscita."; chiudi_ssh; exit 1; }
